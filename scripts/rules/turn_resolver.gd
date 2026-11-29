@@ -70,12 +70,6 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 	if _map_rules != null:
 		_map_rules.apply_turn_end(result)
 
-	if result.state_after.trail != null:
-		var player_before := state.get_unit_by_id(UnitState.PLAYER_ID)
-		var player_after := result.state_after.get_unit_by_id(UnitState.PLAYER_ID)
-		if player_after.alive and player_after.pos != player_before.pos:
-			result.state_after.trail.leave(player_before.pos)
-
 	return result
 
 
@@ -405,17 +399,11 @@ static func is_valid_move_target(from_pos: Vector2i, to_pos: Vector2i, board_siz
 
 
 static func can_step(board: GameState, unit: UnitState, target: Vector2i) -> bool:
-	return (
-		is_valid_move_target(unit.pos, target, board.board_size)
-		and (board.trail == null or board.trail.allows_step(unit.pos, target, unit.id))
-	)
+	return is_valid_move_target(unit.pos, target, board.board_size)
 
 
 static func can_aim_throw(board: GameState, unit: UnitState, target: Vector2i) -> bool:
-	return (
-		is_valid_throw_target(unit.pos, target, board.board_size)
-		and (board.trail == null or board.trail.is_floor(target))
-	)
+	return is_valid_throw_target(unit.pos, target, board.board_size)
 
 
 func _is_valid_throw_action(board: GameState, unit: UnitState, intent: ActionIntent) -> bool:

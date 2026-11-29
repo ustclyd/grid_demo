@@ -26,8 +26,6 @@ static func inspect(
 	shortest_only: bool = false,
 	allow_throw: bool = true,
 ) -> Dictionary:
-	if not level.trail_cells.is_empty():
-		return {}
 	var start := PuzzleSession.new()
 	if not start.start_level(level):
 		return {}

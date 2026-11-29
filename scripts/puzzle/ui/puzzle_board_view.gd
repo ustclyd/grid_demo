@@ -68,11 +68,6 @@ func _draw_tiles(origin: Vector2, side: float) -> void:
 			var cell := Vector2i(x, y)
 			var rect := Rect2(origin + Vector2(cell) * side, Vector2.ONE * side).grow(-2.0)
 			var tile_color := LIGHT_TILE if (x + y) % 2 == 0 else DARK_TILE
-			if _board.trail != null:
-				if not _board.trail.is_floor(cell):
-					continue
-				if _board.trail.has_left(cell):
-					tile_color = Color("#252830")
 			draw_rect(rect, tile_color)
 			if _board.pressure_cells.has(cell):
 				var occupied := pressed.has(cell)
@@ -80,9 +75,6 @@ func _draw_tiles(origin: Vector2, side: float) -> void:
 				draw_rect(rect.grow(-4.0), plate_color, false, 2.0)
 				var label_center := rect.position + rect.size * Vector2(0.77, 0.15)
 				_draw_label(label_center, "已压" if occupied else "压板", side * 0.12, plate_color)
-			if _board.trail != null and cell == _board.trail.exit_cell:
-				draw_rect(rect.grow(-2.0), COIN_COLOR, false, 2.0)
-				_draw_label(rect.position + rect.size * Vector2(0.80, 0.17), "终", side * 0.17, COIN_COLOR)
 			var coordinate_center := origin + (Vector2(cell) + Vector2(0.17, 0.16)) * side
 			_draw_label(coordinate_center, _cell_name(cell), side * 0.12, Color("#a1b5cb"))
 			if _selection != null and _selection.target_pos == cell:

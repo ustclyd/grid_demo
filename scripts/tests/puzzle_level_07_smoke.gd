@@ -37,7 +37,7 @@ func _run() -> void:
 
 func _test_enemy_conflicts() -> bool:
 	var session := PuzzleSession.new()
-	if not LEVEL.trail_cells.is_empty() or not session.start_level(LEVEL):
+	if not session.start_level(LEVEL):
 		return false
 	var patrol := LEVEL.enemies[0].policy as PuzzlePatrollerPolicy
 	if patrol == null or patrol.accepts_spawn(C3, LEVEL.board_size):

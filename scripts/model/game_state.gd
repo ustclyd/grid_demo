@@ -8,7 +8,6 @@ var units: Array[UnitState] = []
 var bags: Array[BagState] = []
 var ultimate_bag_id: int = -1
 var map_state := GridMapState.new()
-var trail: PuzzleTrail
 var pressure_cells: Array[Vector2i] = []
 
 
@@ -43,8 +42,6 @@ func duplicate_state() -> GameState:
 	copy.ultimate_bag_id = ultimate_bag_id
 	copy.map_state = map_state.duplicate_state()
 	copy.pressure_cells = pressure_cells.duplicate()
-	if trail != null:
-		copy.trail = trail.duplicate_state()
 
 	for unit in units:
 		copy.units.append(unit.duplicate_state())

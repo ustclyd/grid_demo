@@ -116,8 +116,6 @@ func submit_turn(action_type: String, target: Vector2i = Vector2i.ZERO) -> bool:
 
 
 func _goal_is_met(player: UnitState) -> bool:
-	if _board.trail != null and not _board.trail.is_complete(player.pos):
-		return false
 	if not _board.pressure_cells.is_empty():
 		return _board.occupied_pressure_cells().size() == _board.pressure_cells.size()
 	return player.coins == _target_coins

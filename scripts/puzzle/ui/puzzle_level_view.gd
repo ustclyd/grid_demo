@@ -46,8 +46,7 @@ func _restart() -> void:
 		_controls_hint.text = "集齐棋盘上的金币 · " + _controls_hint.text
 	_rules.text = level.play_hint
 	_rules.visible = not level.play_hint.is_empty()
-	var has_trail := not level.trail_cells.is_empty()
-	_board_view.custom_minimum_size = Vector2(580, 555) if has_trail else Vector2(
+	_board_view.custom_minimum_size = Vector2(
 		520, clampf(level.board_size.y * 130.0, 218.0, 390.0)
 	)
 	for index in level.enemies.size():
@@ -67,10 +66,7 @@ func _on_cell_clicked(cell: Vector2i, button: MouseButton) -> void:
 	var action_type := ActionType.MOVE if button == MOUSE_BUTTON_LEFT else ActionType.THROW
 	var intent := PuzzleActions.create_intent(board, player.id, action_type, cell)
 	if intent == null:
-		if board.trail != null and board.trail.has_left(cell) and action_type == ActionType.MOVE:
-			_intent_label.text = "该格已封闭。仍保留上一次选择。"
-		else:
-			_intent_label.text = "该格不可执行此动作，保留上一次选择。"
+		_intent_label.text = "该格不可执行此动作，保留上一次选择。"
 		return
 	_selection = intent
 	_refresh()
@@ -106,8 +102,6 @@ func _refresh() -> void:
 		_status.text = "回合 %d    压板 %d / %d    持币 %d" % [
 			board.turn_index, board.occupied_pressure_cells().size(), board.pressure_cells.size(), player.coins,
 		]
-	if board.trail != null:
-		_status.text += "    未踏 %d" % board.trail.remaining_cells()
 	var active := _session.get_phase() == PuzzleSession.Phase.ACTIVE
 	_stay_button.disabled = not active
 	_submit_button.disabled = not active
