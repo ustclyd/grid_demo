@@ -32,6 +32,7 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 
 	_resolve_throw_phase(result.state_after, intent_by_actor_id, result)
 	var conflict_groups := {}
+	var conflict1_roles: Dictionary[int, String] = {}
 	var pickup_cells_by_unit_id: Dictionary[int, Vector2i] = {}
 
 	for unit in result.state_after.units:
@@ -51,15 +52,17 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 				intent == null or intent.type == ActionType.MOVE or intent.type == ActionType.STAY
 			):
 				pickup_cells_by_unit_id[unit.id] = unit.pos
-		unit.set_meta("conflict1_role", conflict1_role)
+		conflict1_roles[unit.id] = conflict1_role
 
 		var pos_key := _pos_key(unit.pos)
 		if not conflict_groups.has(pos_key):
 			conflict_groups[pos_key] = []
 		conflict_groups[pos_key].append(unit)
 
-	_resolve_conflict_phase_one(conflict_groups, intent_by_actor_id, result)
-	var conflict2_groups := _resolve_throw_knockback_phase(result.state_after, result, intent_by_actor_id)
+	_resolve_conflict_phase_one(conflict_groups, intent_by_actor_id, conflict1_roles, result)
+	var conflict2_groups := _resolve_throw_knockback_phase(
+		result.state_after, result, intent_by_actor_id, conflict1_roles
+	)
 	_resolve_conflict_phase_two(conflict2_groups, result)
 	_resolve_death_drop_phase(result.state_after, result)
 	_resolve_auto_pickups(result.state_after, pickup_cells_by_unit_id, result)
@@ -68,8 +71,8 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 		_map_rules.apply_turn_end(result)
 
 	if result.state_after.trail != null:
-		var player_before := state.get_unit_by_id(PuzzleTrail.PLAYER_ID)
-		var player_after := result.state_after.get_unit_by_id(PuzzleTrail.PLAYER_ID)
+		var player_before := state.get_unit_by_id(UnitState.PLAYER_ID)
+		var player_after := result.state_after.get_unit_by_id(UnitState.PLAYER_ID)
 		if player_after.alive and player_after.pos != player_before.pos:
 			result.state_after.trail.leave(player_before.pos)
 
@@ -120,6 +123,7 @@ func _resolve_throw_knockback_phase(
 	state_after: GameState,
 	result: TurnResult,
 	intent_by_actor_id: Dictionary,
+	conflict1_roles: Dictionary[int, String],
 ) -> Dictionary:
 	var directions_by_target: Dictionary[Vector2i, Vector2i] = {}
 	for throw_record in result.thrown_bag_records:
@@ -139,7 +143,7 @@ func _resolve_throw_knockback_phase(
 			continue
 
 		var destination := _get_knockback_destination(
-			survivor, directions_by_target[target], state_after, intent_by_actor_id,
+			survivor, directions_by_target[target], state_after, intent_by_actor_id, conflict1_roles,
 		)
 		destinations[survivor.id] = destination
 		result.knocked_back_unit_ids.append(survivor.id)
@@ -177,20 +181,26 @@ func _get_knockback_destination(
 	direction: Vector2i,
 	board: GameState,
 	intent_by_actor_id: Dictionary,
+	conflict1_roles: Dictionary[int, String],
 ) -> Vector2i:
 	if unit.stun_turns > 0:
 		return unit.pos
 	var intent: ActionIntent = intent_by_actor_id.get(unit.id)
 	if not _push_active_stayers or intent == null or intent.type != ActionType.STAY:
 		return unit.prev_pos
-	if _get_unit_conflict1_role(unit, intent_by_actor_id) != CONFLICT1_ROLE_STAY_PRIORITY:
+	if _get_unit_conflict1_role(unit, intent_by_actor_id, conflict1_roles) != CONFLICT1_ROLE_STAY_PRIORITY:
 		return unit.prev_pos
 
 	var pushed_pos := unit.pos + direction
 	return pushed_pos if can_step(board, unit, pushed_pos) else unit.pos
 
 
-func _resolve_conflict_phase_one(conflict_groups: Dictionary, intent_by_actor_id: Dictionary, result: TurnResult) -> void:
+func _resolve_conflict_phase_one(
+	conflict_groups: Dictionary,
+	intent_by_actor_id: Dictionary,
+	conflict1_roles: Dictionary[int, String],
+	result: TurnResult,
+) -> void:
 	for units_in_cell in conflict_groups.values():
 		if units_in_cell.size() <= 1:
 			if units_in_cell.size() == 1:
@@ -199,7 +209,7 @@ func _resolve_conflict_phase_one(conflict_groups: Dictionary, intent_by_actor_id
 					result.conflict1_survivor_unit_ids.append(survivor.id)
 			continue
 
-		var survivor := _pick_conflict_winner(units_in_cell, intent_by_actor_id)
+		var survivor := _pick_conflict_winner(units_in_cell, intent_by_actor_id, conflict1_roles)
 		if survivor == null:
 			continue
 
@@ -330,10 +340,14 @@ func _get_alive_unit_at_pos(state_after: GameState, pos: Vector2i) -> UnitState:
 	return null
 
 
-func _pick_conflict_winner(units_in_cell: Array, intent_by_actor_id: Dictionary) -> UnitState:
+func _pick_conflict_winner(
+	units_in_cell: Array,
+	intent_by_actor_id: Dictionary,
+	conflict1_roles: Dictionary[int, String],
+) -> UnitState:
 	var pure_stayers: Array[UnitState] = []
 	for unit in units_in_cell:
-		var role := _get_unit_conflict1_role(unit, intent_by_actor_id)
+		var role := _get_unit_conflict1_role(unit, intent_by_actor_id, conflict1_roles)
 		if role == CONFLICT1_ROLE_STAY_PRIORITY:
 			pure_stayers.append(unit)
 
@@ -412,9 +426,13 @@ func _is_valid_throw_action(board: GameState, unit: UnitState, intent: ActionInt
 	return can_aim_throw(board, unit, intent.target_pos)
 
 
-func _get_unit_conflict1_role(unit: UnitState, intent_by_actor_id: Dictionary) -> String:
-	if unit.has_meta("conflict1_role"):
-		return String(unit.get_meta("conflict1_role"))
+func _get_unit_conflict1_role(
+	unit: UnitState,
+	intent_by_actor_id: Dictionary,
+	conflict1_roles: Dictionary[int, String],
+) -> String:
+	if conflict1_roles.has(unit.id):
+		return conflict1_roles[unit.id]
 
 	var intent: ActionIntent = intent_by_actor_id.get(unit.id)
 	return _get_conflict1_role(unit, intent)

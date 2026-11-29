@@ -1,6 +1,9 @@
 class_name UnitState
 extends RefCounted
 
+const PLAYER_ID := 1
+const FIRST_ENEMY_ID := 2
+
 var id: int = -1
 var pos: Vector2i = Vector2i.ZERO
 var prev_pos: Vector2i = Vector2i.ZERO
@@ -21,6 +24,8 @@ var teleported_this_turn: bool = false
 
 var discovered_portal_ids: Array[int] = []
 
+static func enemy_id_for_index(index: int) -> int:
+	return FIRST_ENEMY_ID + index
 
 func can_throw() -> bool:
 	return coins > 1

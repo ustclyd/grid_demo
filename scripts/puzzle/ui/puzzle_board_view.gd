@@ -56,6 +56,12 @@ func _draw() -> void:
 	if side <= 0.0:
 		return
 	var origin := _board_origin(side)
+	_draw_tiles(origin, side)
+	_draw_bags(origin, side)
+	_draw_units(origin, side)
+
+
+func _draw_tiles(origin: Vector2, side: float) -> void:
 	var pressed := _board.occupied_pressure_cells()
 	for y in _board.board_size.y:
 		for x in _board.board_size.x:
@@ -83,6 +89,8 @@ func _draw() -> void:
 				var color := COIN_COLOR if _selection.type == ActionType.THROW else PLAYER_COLOR
 				draw_rect(rect, color, false, 3.0)
 
+
+func _draw_bags(origin: Vector2, side: float) -> void:
 	var bags_by_cell := {}
 	for bag in _board.bags:
 		if bag.is_vault():
@@ -95,6 +103,8 @@ func _draw() -> void:
 		var center := origin + (Vector2(cell) + Vector2(0.25, 0.78)) * side
 		_draw_label(center, "$%d" % bags_by_cell[cell], side * 0.13, COIN_COLOR)
 
+
+func _draw_units(origin: Vector2, side: float) -> void:
 	for unit in _board.units:
 		if not unit.alive or unit.won:
 			continue

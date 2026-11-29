@@ -21,6 +21,17 @@ class ProbePolicy extends PuzzleEnemyPolicy:
 		return PuzzleActions.create_intent(board, player_id if invalid_actor else unit_id, ActionType.STAY)
 
 
+class CountingPolicy extends PuzzleEnemyPolicy:
+	@export var calls := 0
+
+	func is_available() -> bool:
+		return true
+
+	func choose_intent(board: GameState, unit_id: int, _player_id: int) -> ActionIntent:
+		calls += 1
+		return PuzzleActions.create_intent(board, unit_id, ActionType.STAY)
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -35,6 +46,8 @@ func _run() -> void:
 		"enemy policies read isolated snapshots": _test_policy_snapshot,
 		"invalid enemy intent is rejected without changing game state": _test_invalid_enemy_intent,
 		"zero-coin enemies can survive a win": _test_zero_coin_enemy,
+		"turn resolver leaves no temporary metadata on units": _test_no_temp_unit_metadata,
+		"fork isolates stateful enemy policies": _test_fork_policy_isolation,
 	}
 	var failures := 0
 	for label in cases:
@@ -216,6 +229,34 @@ func _test_zero_coin_enemy() -> bool:
 		return false
 	var board := session.get_board_snapshot()
 	return session.get_phase() == PuzzleSession.Phase.WON and board.get_unit_by_id(2).alive
+
+
+func _test_no_temp_unit_metadata() -> bool:
+	var session := PuzzleSession.new()
+	if not session.start_level(LEVEL_01) or not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
+		return false
+	for unit in session.get_board_snapshot().units:
+		if unit.has_meta("conflict1_role"):
+			return false
+	return true
+
+
+func _test_fork_policy_isolation() -> bool:
+	var session := PuzzleSession.new()
+	var data := PuzzleLevelData.new()
+	data.player_coins = 5
+	data.enemies.append(_spawn(Vector2i.RIGHT, 1, CountingPolicy.new()))
+	if not session.start_level(data):
+		return false
+	var branch_a := session.fork()
+	var branch_b := session.fork()
+	if not branch_a.submit_turn(ActionType.STAY):
+		return false
+	var enemy_id := UnitState.enemy_id_for_index(0)
+	var parent_policy := session._enemy_policies[enemy_id] as CountingPolicy
+	var policy_a := branch_a._enemy_policies[enemy_id] as CountingPolicy
+	var policy_b := branch_b._enemy_policies[enemy_id] as CountingPolicy
+	return parent_policy.calls == 0 and policy_a.calls == 1 and policy_b.calls == 0
 
 
 func _test_scene() -> bool:

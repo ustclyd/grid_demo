@@ -32,7 +32,7 @@ func start_level(level: PuzzleLevelData) -> bool:
 
 	_enemy_policies.clear()
 	for index in level.enemies.size():
-		_enemy_policies[index + 2] = level.enemies[index].policy.duplicate(true) as PuzzleEnemyPolicy
+		_enemy_policies[UnitState.enemy_id_for_index(index)] = level.enemies[index].policy.duplicate_policy()
 	_phase = Phase.ACTIVE
 	return true
 
@@ -56,7 +56,8 @@ func fork() -> PuzzleSession:
 	branch._starting_coins = _starting_coins
 	# The resolver replaces the board with a new state, and callers only receive snapshots.
 	branch._board = _board
-	branch._enemy_policies = _enemy_policies.duplicate()
+	for unit_id in _enemy_policies:
+		branch._enemy_policies[unit_id] = _enemy_policies[unit_id].duplicate_policy()
 	return branch
 
 

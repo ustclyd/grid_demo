@@ -10,7 +10,7 @@ var _enemy_names: Dictionary[int, String] = {}
 @onready var _status: Label = %Status
 @onready var _intent_label: Label = %Intent
 @onready var _rules: Label = %LevelRules
-@onready var _controls_hint: Label = $Center/Content/Hint
+@onready var _controls_hint: Label = %Hint
 @onready var _result: Label = %Result
 @onready var _board_view: PuzzleBoardView = %Board
 @onready var _stay_button: Button = %Stay
@@ -51,7 +51,7 @@ func _restart() -> void:
 		520, clampf(level.board_size.y * 130.0, 218.0, 390.0)
 	)
 	for index in level.enemies.size():
-		_enemy_names[index + 2] = level.enemies[index].policy.get_display_name()
+		_enemy_names[UnitState.enemy_id_for_index(index)] = level.enemies[index].policy.get_display_name()
 	_select_stay()
 
 

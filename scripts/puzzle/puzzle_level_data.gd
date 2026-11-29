@@ -1,7 +1,7 @@
 class_name PuzzleLevelData
 extends Resource
 
-const PLAYER_ID := 1
+const PLAYER_ID := UnitState.PLAYER_ID
 
 @export var title := ""
 @export_multiline var play_hint := ""
@@ -88,7 +88,7 @@ func build_board() -> GameState:
 	board.units.append(_make_unit(PLAYER_ID, player_cell, player_coins))
 	for index in enemies.size():
 		var spawn := enemies[index]
-		board.units.append(_make_unit(index + 2, spawn.cell, spawn.coins))
+		board.units.append(_make_unit(UnitState.enemy_id_for_index(index), spawn.cell, spawn.coins))
 	for index in bags.size():
 		var spawn := bags[index]
 		var bag := BagState.new()

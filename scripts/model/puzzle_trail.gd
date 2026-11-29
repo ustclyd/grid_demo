@@ -1,8 +1,6 @@
 class_name PuzzleTrail
 extends RefCounted
 
-const PLAYER_ID := 1
-
 var exit_cell: Vector2i
 var _floor: Dictionary[Vector2i, bool] = {}
 var _left: Dictionary[Vector2i, bool] = {}
@@ -26,7 +24,7 @@ func allows_step(from: Vector2i, to: Vector2i, unit_id: int) -> bool:
 	var offset := (to - from).abs()
 	return (
 		offset.x + offset.y == 1 and is_floor(to)
-		and (unit_id != PLAYER_ID or not has_left(to))
+		and (unit_id != UnitState.PLAYER_ID or not has_left(to))
 	)
 
 
