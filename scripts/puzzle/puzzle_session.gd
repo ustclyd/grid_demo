@@ -5,6 +5,7 @@ signal level_won(collected_coins: int, turns: int, score: float)
 signal level_lost(turns: int)
 
 enum Phase { IDLE, ACTIVE, WON, LOST }
+enum GoalMode { COLLECT_COINS, PRESSURE_PLATES }
 
 var last_error := ""
 
@@ -32,7 +33,10 @@ func start_level(level: PuzzleLevelData) -> bool:
 
 	_enemy_policies.clear()
 	for index in level.enemies.size():
-		_enemy_policies[UnitState.enemy_id_for_index(index)] = level.enemies[index].policy.duplicate_policy()
+		var spawn := level.enemies[index]
+		var policy := spawn.policy.duplicate_policy()
+		policy.bind_spawn(spawn.cell)
+		_enemy_policies[UnitState.enemy_id_for_index(index)] = policy
 	_phase = Phase.ACTIVE
 	return true
 
@@ -43,6 +47,21 @@ func get_phase() -> Phase:
 
 func get_target_coins() -> int:
 	return _target_coins
+
+
+func get_goal_mode() -> GoalMode:
+	if _board != null and not _board.pressure_cells.is_empty():
+		return GoalMode.PRESSURE_PLATES
+	return GoalMode.COLLECT_COINS
+
+
+func get_goal_progress() -> Vector2i:
+	if _board == null:
+		return Vector2i.ZERO
+	if get_goal_mode() == GoalMode.PRESSURE_PLATES:
+		return Vector2i(_board.occupied_pressure_cells().size(), _board.pressure_cells.size())
+	var player := _board.get_unit_by_id(UnitState.PLAYER_ID)
+	return Vector2i(player.coins if player != null else 0, _target_coins)
 
 
 func get_board_snapshot() -> GameState:
@@ -108,14 +127,13 @@ func submit_turn(action_type: String, target: Vector2i = Vector2i.ZERO) -> bool:
 	if not player.alive:
 		_phase = Phase.LOST
 		level_lost.emit(turns)
-	elif _goal_is_met(player):
+	elif _goal_is_met():
 		_phase = Phase.WON
-		var collected := player.coins - _starting_coins if _board.pressure_cells.is_empty() else 0
+		var collected := player.coins - _starting_coins if get_goal_mode() == GoalMode.COLLECT_COINS else 0
 		level_won.emit(collected, turns, float(collected) / turns)
 	return true
 
 
-func _goal_is_met(player: UnitState) -> bool:
-	if not _board.pressure_cells.is_empty():
-		return _board.occupied_pressure_cells().size() == _board.pressure_cells.size()
-	return player.coins == _target_coins
+func _goal_is_met() -> bool:
+	var progress := get_goal_progress()
+	return progress.x == progress.y

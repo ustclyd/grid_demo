@@ -4,6 +4,10 @@ extends PuzzlePursuerPolicy
 @export var radius: int = 1
 
 
+func _init() -> void:
+	kind = Kind.WATCHER
+
+
 func get_display_name() -> String:
 	return "警戒兵"
 

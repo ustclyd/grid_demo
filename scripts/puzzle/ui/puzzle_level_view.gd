@@ -41,9 +41,11 @@ func _restart() -> void:
 		_stay_button.disabled = true
 		return
 	_title.text = level.title
-	_controls_hint.text = "左键选移动 · 右键选投掷"
-	if level.pressure_cells.is_empty():
-		_controls_hint.text = "集齐棋盘上的金币 · " + _controls_hint.text
+	match _session.get_goal_mode():
+		PuzzleSession.GoalMode.COLLECT_COINS:
+			_controls_hint.text = "集齐棋盘上的金币 · 左键选移动 · 右键选投掷"
+		PuzzleSession.GoalMode.PRESSURE_PLATES:
+			_controls_hint.text = "左键选移动 · 右键选投掷"
 	_rules.text = level.play_hint
 	_rules.visible = not level.play_hint.is_empty()
 	_board_view.custom_minimum_size = Vector2(
@@ -96,12 +98,14 @@ func _submit() -> void:
 func _refresh() -> void:
 	var board := _session.get_board_snapshot()
 	var player := board.get_unit_by_id(PuzzleLevelData.PLAYER_ID)
-	if board.pressure_cells.is_empty():
-		_status.text = "回合 %d    持币 %d / %d" % [board.turn_index, player.coins, _session.get_target_coins()]
-	else:
-		_status.text = "回合 %d    压板 %d / %d    持币 %d" % [
-			board.turn_index, board.occupied_pressure_cells().size(), board.pressure_cells.size(), player.coins,
-		]
+	var progress := _session.get_goal_progress()
+	match _session.get_goal_mode():
+		PuzzleSession.GoalMode.COLLECT_COINS:
+			_status.text = "回合 %d    持币 %d / %d" % [board.turn_index, progress.x, progress.y]
+		PuzzleSession.GoalMode.PRESSURE_PLATES:
+			_status.text = "回合 %d    压板 %d / %d    持币 %d" % [
+				board.turn_index, progress.x, progress.y, player.coins,
+			]
 	var active := _session.get_phase() == PuzzleSession.Phase.ACTIVE
 	_stay_button.disabled = not active
 	_submit_button.disabled = not active
@@ -130,10 +134,11 @@ func _selection_text(player: UnitState) -> String:
 
 
 func _on_level_won(coins: int, turns: int, score: float) -> void:
-	if level.pressure_cells.is_empty():
-		_result.text = "通关 · 净收集 %d 币 · %d 回合 · 得分 %.2f" % [coins, turns, score]
-	else:
-		_result.text = "通关 · 压板全开 · %d 回合" % turns
+	match _session.get_goal_mode():
+		PuzzleSession.GoalMode.COLLECT_COINS:
+			_result.text = "通关 · 净收集 %d 币 · %d 回合 · 得分 %.2f" % [coins, turns, score]
+		PuzzleSession.GoalMode.PRESSURE_PLATES:
+			_result.text = "通关 · 压板全开 · %d 回合" % turns
 	if level.optimal_turns > 0:
 		if turns == level.optimal_turns:
 			_result.text += "\n达到最优回合数"

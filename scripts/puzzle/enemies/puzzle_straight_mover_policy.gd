@@ -4,6 +4,10 @@ extends PuzzleEnemyPolicy
 @export var direction := Vector2i.RIGHT
 
 
+func _init() -> void:
+	kind = Kind.STRAIGHT_MOVER
+
+
 func get_display_name() -> String:
 	return "定向兵"
 

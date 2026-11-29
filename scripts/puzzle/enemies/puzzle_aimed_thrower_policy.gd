@@ -2,6 +2,10 @@ class_name PuzzleAimedThrowerPolicy
 extends PuzzleEnemyPolicy
 
 
+func _init() -> void:
+	kind = Kind.THROWER
+
+
 func get_display_name() -> String:
 	return "投手"
 

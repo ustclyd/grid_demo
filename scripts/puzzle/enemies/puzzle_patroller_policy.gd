@@ -4,6 +4,10 @@ extends PuzzleEnemyPolicy
 @export var route: Array[Vector2i] = []
 
 
+func _init() -> void:
+	kind = Kind.PATROLLER
+
+
 func get_display_name() -> String:
 	return "巡回兵"
 
@@ -33,4 +37,12 @@ func choose_intent(board: GameState, unit_id: int, _player_id: int) -> ActionInt
 		var move := PuzzleActions.create_intent(board, unit_id, ActionType.MOVE, next)
 		if move != null:
 			return move
+	elif not route.is_empty():
+		# If displaced off the loop, walk back toward the nearest route cell (tie -> route order).
+		var nearest := _nearest_cell(unit.pos, route)
+		var return_move := PuzzleActions.create_intent(
+			board, unit_id, ActionType.MOVE, unit.pos + _step_toward(unit.pos, nearest)
+		)
+		if return_move != null:
+			return return_move
 	return PuzzleActions.create_intent(board, unit_id, ActionType.STAY)

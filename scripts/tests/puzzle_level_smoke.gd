@@ -48,6 +48,9 @@ func _run() -> void:
 		"zero-coin enemies can survive a win": _test_zero_coin_enemy,
 		"turn resolver leaves no temporary metadata on units": _test_no_temp_unit_metadata,
 		"fork isolates stateful enemy policies": _test_fork_policy_isolation,
+		"session exposes unified goal mode and progress": _test_goal_mode_and_progress,
+		"enemy policy subclasses initialize their own kind by default": _test_policy_default_kinds,
+		"displaced bouncer, patroller, and fixed thrower return to post": _test_displaced_enemies_return_home,
 	}
 	var failures := 0
 	for label in cases:
@@ -257,6 +260,123 @@ func _test_fork_policy_isolation() -> bool:
 	var policy_a := branch_a._enemy_policies[enemy_id] as CountingPolicy
 	var policy_b := branch_b._enemy_policies[enemy_id] as CountingPolicy
 	return parent_policy.calls == 0 and policy_a.calls == 1 and policy_b.calls == 0
+
+
+func _test_goal_mode_and_progress() -> bool:
+	var coin_session := PuzzleSession.new()
+	if not coin_session.start_level(LEVEL_01):
+		return false
+	if (
+		coin_session.get_goal_mode() != PuzzleSession.GoalMode.COLLECT_COINS
+		or coin_session.get_goal_progress() != Vector2i(5, 6)
+	):
+		return false
+
+	var plate_level := PuzzleLevelData.new()
+	plate_level.board_size = Vector2i(3, 1)
+	plate_level.player_cell = Vector2i(0, 0)
+	plate_level.player_coins = 0
+	plate_level.pressure_cells = [Vector2i(1, 0), Vector2i(2, 0)]
+	plate_level.enemies.append(_spawn(Vector2i(2, 0), 0, PuzzleSentryPolicy.new()))
+	var plate_session := PuzzleSession.new()
+	if not plate_session.start_level(plate_level):
+		return false
+	if (
+		plate_session.get_goal_mode() != PuzzleSession.GoalMode.PRESSURE_PLATES
+		or plate_session.get_goal_progress() != Vector2i(1, 2)
+	):
+		return false
+	return (
+		plate_session.submit_turn(ActionType.MOVE, Vector2i(1, 0))
+		and plate_session.get_goal_progress() == Vector2i(2, 2)
+		and plate_session.get_phase() == PuzzleSession.Phase.WON
+	)
+
+
+func _test_policy_default_kinds() -> bool:
+	var patroller := PuzzlePatrollerPolicy.new()
+	patroller.route = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)]
+	var collector := PuzzleCoinCollectorPolicy.new()
+	collector.route = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)]
+	var policies: Array[PuzzleEnemyPolicy] = [
+		PuzzleSentryPolicy.new(),
+		PuzzleStraightMoverPolicy.new(),
+		PuzzleBouncerPolicy.new(),
+		patroller,
+		PuzzlePursuerPolicy.new(),
+		PuzzleWatcherPolicy.new(),
+		collector,
+		PuzzleAimedThrowerPolicy.new(),
+		PuzzleFixedThrowerPolicy.new(),
+	]
+	for policy in policies:
+		if not policy.is_available():
+			return false
+	return true
+
+
+func _test_displaced_enemies_return_home() -> bool:
+	var board := GameState.new()
+	board.board_size = Vector2i(5, 4)
+	var player := UnitState.new()
+	player.id = UnitState.PLAYER_ID
+	player.pos = Vector2i(0, 0)
+	player.coins = 2
+	var displaced := UnitState.new()
+	displaced.id = 2
+	displaced.pos = Vector2i(0, 2)
+	displaced.coins = 0
+	board.units.assign([player, displaced])
+
+	var bouncer := PuzzleBouncerPolicy.new()
+	bouncer.endpoint_a = Vector2i(2, 0)
+	bouncer.endpoint_b = Vector2i(3, 0)
+	var bouncer_intent := bouncer.choose_intent(board, 2, UnitState.PLAYER_ID)
+	if bouncer_intent == null or bouncer_intent.type != ActionType.MOVE or bouncer_intent.target_pos != Vector2i(1, 1):
+		return false
+
+	var patroller := PuzzlePatrollerPolicy.new()
+	patroller.route = [Vector2i(2, 0), Vector2i(3, 0), Vector2i(3, 1)]
+	var patroller_intent := patroller.choose_intent(board, 2, UnitState.PLAYER_ID)
+	if patroller_intent == null or patroller_intent.type != ActionType.MOVE or patroller_intent.target_pos != Vector2i(1, 1):
+		return false
+
+	# End-to-end fixed thrower push-off and return-to-post verification via PuzzleSession.
+	var data := PuzzleLevelData.new()
+	data.board_size = Vector2i(5, 3)
+	data.player_cell = Vector2i(0, 1)
+	data.player_coins = 4
+	var thrower := PuzzleFixedThrowerPolicy.new()
+	thrower.target_cell = Vector2i(1, 0)
+	data.enemies.append(_spawn(Vector2i(1, 1), 1, thrower))
+	var session := PuzzleSession.new()
+	if not session.start_level(data):
+		return false
+	# Turn 1: thrower stays (1 coin); player throws at (1,1), pushing it to (2,1) & stunning it, leaving $2 at (1,1).
+	if not session.submit_turn(ActionType.THROW, Vector2i(1, 1)):
+		return false
+	var after_push := session.get_board_snapshot().get_unit_by_id(2)
+	if after_push.pos != Vector2i(2, 1) or after_push.stun_turns != 1:
+		return false
+	# Turn 2: thrower recovers from stun at (2,1).
+	if not session.submit_turn(ActionType.STAY):
+		return false
+	# Turn 3: preview should step back to home_cell (1,1); stepping there picks up the $2 bag (now 3 coins).
+	var return_intent := session.preview_enemy_intent(2)
+	if return_intent == null or return_intent.type != ActionType.MOVE or return_intent.target_pos != Vector2i(1, 1):
+		return false
+	if not session.submit_turn(ActionType.STAY):
+		return false
+	var back_home := session.get_board_snapshot().get_unit_by_id(2)
+	if back_home.pos != Vector2i(1, 1) or back_home.coins != 3:
+		return false
+	# Turn 4: back on home_cell with 3 coins -> resumes fixed throw toward target_cell (1,0)!
+	var resume_intent := session.preview_enemy_intent(2)
+	return (
+		resume_intent != null
+		and resume_intent.type == ActionType.THROW
+		and resume_intent.target_pos == Vector2i(1, 0)
+	)
 
 
 func _test_scene() -> bool:
