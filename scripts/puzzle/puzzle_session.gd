@@ -1,11 +1,20 @@
 class_name PuzzleSession
 extends RefCounted
 
+signal turn_resolved(result: TurnResult)
 signal level_won(collected_coins: int, turns: int, score: float)
 signal level_lost(turns: int)
 
 enum Phase { IDLE, ACTIVE, WON, LOST }
 enum GoalMode { COLLECT_COINS, PRESSURE_PLATES }
+
+
+class _HistoryEntry:
+	extends RefCounted
+
+	var board: GameState
+	var enemy_policies: Dictionary[int, PuzzleEnemyPolicy] = {}
+
 
 var last_error := ""
 
@@ -16,6 +25,9 @@ var _board: GameState
 var _starting_coins: int
 var _resolver := TurnResolver.new()
 var _enemy_policies: Dictionary[int, PuzzleEnemyPolicy] = {}
+var _history: Array[_HistoryEntry] = []
+var _record_history := true
+var _last_turn_result: TurnResult
 
 
 func start_level(level: PuzzleLevelData) -> bool:
@@ -37,6 +49,8 @@ func start_level(level: PuzzleLevelData) -> bool:
 		var policy := spawn.policy.duplicate_policy()
 		policy.bind_spawn(spawn.cell)
 		_enemy_policies[UnitState.enemy_id_for_index(index)] = policy
+	_history.clear()
+	_last_turn_result = null
 	_phase = Phase.ACTIVE
 	return true
 
@@ -68,15 +82,35 @@ func get_board_snapshot() -> GameState:
 	return _board.duplicate_state() if _board != null else null
 
 
+func get_last_turn_result() -> TurnResult:
+	return _last_turn_result.duplicate_snapshot() if _last_turn_result != null else null
+
+
+func can_undo() -> bool:
+	return not _history.is_empty()
+
+
+func undo() -> bool:
+	if _history.is_empty():
+		return false
+	var previous: _HistoryEntry = _history.pop_back()
+	_board = previous.board
+	_enemy_policies = previous.enemy_policies
+	_last_turn_result = null
+	_phase = Phase.ACTIVE
+	last_error = ""
+	return true
+
+
 func fork() -> PuzzleSession:
 	var branch := PuzzleSession.new()
 	branch._phase = _phase
 	branch._target_coins = _target_coins
 	branch._starting_coins = _starting_coins
+	branch._record_history = false
 	# The resolver replaces the board with a new state, and callers only receive snapshots.
 	branch._board = _board
-	for unit_id in _enemy_policies:
-		branch._enemy_policies[unit_id] = _enemy_policies[unit_id].duplicate_policy()
+	branch._enemy_policies = _duplicate_policies()
 	return branch
 
 
@@ -110,18 +144,35 @@ func submit_turn(action_type: String, target: Vector2i = Vector2i.ZERO) -> bool:
 		last_error = "该动作当前不可执行。"
 		return false
 
+	var pre_turn_policies: Dictionary[int, PuzzleEnemyPolicy] = {}
+	if _record_history:
+		pre_turn_policies = _duplicate_policies()
 	var intents: Array[ActionIntent] = [player_intent]
 	for unit in _board.units:
 		if unit.id == PuzzleLevelData.PLAYER_ID or not unit.alive:
 			continue
 		var intent := preview_enemy_intent(unit.id)
 		if intent == null:
+			if _record_history:
+				_enemy_policies = pre_turn_policies
 			last_error = "敌人 %d 的行动不符合规则。" % unit.id
 			return false
 		intents.append(intent)
 
 	last_error = ""
-	_board = _resolver.resolve_turn(_board, intents).state_after
+	if _record_history:
+		var entry := _HistoryEntry.new()
+		entry.board = _board
+		entry.enemy_policies = pre_turn_policies
+		_history.append(entry)
+
+	var turn_result := _resolver.resolve_turn(_board, intents)
+	_board = turn_result.state_after
+	if _record_history:
+		_last_turn_result = turn_result.duplicate_snapshot()
+	if not turn_resolved.get_connections().is_empty():
+		turn_resolved.emit(turn_result.duplicate_snapshot())
+
 	var player := _board.get_unit_by_id(PuzzleLevelData.PLAYER_ID)
 	var turns := _board.turn_index
 	if not player.alive:
@@ -132,6 +183,13 @@ func submit_turn(action_type: String, target: Vector2i = Vector2i.ZERO) -> bool:
 		var collected := player.coins - _starting_coins if get_goal_mode() == GoalMode.COLLECT_COINS else 0
 		level_won.emit(collected, turns, float(collected) / turns)
 	return true
+
+
+func _duplicate_policies() -> Dictionary[int, PuzzleEnemyPolicy]:
+	var copies: Dictionary[int, PuzzleEnemyPolicy] = {}
+	for unit_id in _enemy_policies:
+		copies[unit_id] = _enemy_policies[unit_id].duplicate_policy()
+	return copies
 
 
 func _goal_is_met() -> bool:

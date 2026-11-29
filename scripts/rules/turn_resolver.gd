@@ -298,6 +298,8 @@ func _collect_bag(collector: UnitState, bag: BagState, result: TurnResult) -> vo
 		"unit_id": collector.id,
 		"bag_id": bag.id,
 		"coins": bag.coins,
+		"pos": bag.pos,
+		"is_vault": bag.is_vault(),
 	})
 
 

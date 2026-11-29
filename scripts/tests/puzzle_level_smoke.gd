@@ -51,6 +51,8 @@ func _run() -> void:
 		"session exposes unified goal mode and progress": _test_goal_mode_and_progress,
 		"enemy policy subclasses initialize their own kind by default": _test_policy_default_kinds,
 		"displaced bouncer, patroller, and fixed thrower return to post": _test_displaced_enemies_return_home,
+		"undo restores board, phase, and stateful policies while fork skips history": _test_undo_and_fork_history,
+		"turn_resolved emits isolated TurnResult with bag metadata before outcomes": _test_turn_resolved_signal_and_isolation,
 	}
 	var failures := 0
 	for label in cases:
@@ -379,6 +381,120 @@ func _test_displaced_enemies_return_home() -> bool:
 	)
 
 
+func _test_undo_and_fork_history() -> bool:
+	var session := PuzzleSession.new()
+	if not session.start_level(LEVEL_01):
+		return false
+	if session.can_undo() or session.undo():
+		return false
+
+	# Undo from ACTIVE.
+	if not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
+		return false
+	if not session.can_undo() or session.get_board_snapshot().turn_index != 1:
+		return false
+	if not session.undo() or session.can_undo():
+		return false
+	if session.get_board_snapshot().turn_index != 0 or session.get_board_snapshot().get_unit_by_id(1).coins != 5:
+		return false
+	if session.get_last_turn_result() != null:
+		return false
+
+	# Undo from LOST (walking directly into sentry).
+	if not session.submit_turn(ActionType.MOVE, Vector2i.RIGHT) or session.get_phase() != PuzzleSession.Phase.LOST:
+		return false
+	if not session.undo() or session.get_phase() != PuzzleSession.Phase.ACTIVE:
+		return false
+	if not session.get_board_snapshot().get_unit_by_id(1).alive:
+		return false
+
+	# Undo from WON.
+	if not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
+		return false
+	if not session.submit_turn(ActionType.MOVE, Vector2i.RIGHT) or session.get_phase() != PuzzleSession.Phase.WON:
+		return false
+	if not session.undo() or session.get_phase() != PuzzleSession.Phase.ACTIVE:
+		return false
+	if session.get_board_snapshot().turn_index != 1 or not session.can_undo():
+		return false
+
+	# Undo restores stateful enemy policy, and fork() skips history recording.
+	var counting_level := PuzzleLevelData.new()
+	counting_level.player_coins = 5
+	counting_level.enemies.append(_spawn(Vector2i.RIGHT, 1, CountingPolicy.new()))
+	var stateful := PuzzleSession.new()
+	if not stateful.start_level(counting_level):
+		return false
+	var forked := stateful.fork()
+	if not forked.submit_turn(ActionType.STAY) or forked.can_undo():
+		return false
+	if not stateful.submit_turn(ActionType.STAY):
+		return false
+	var enemy_id := UnitState.enemy_id_for_index(0)
+	if (stateful._enemy_policies[enemy_id] as CountingPolicy).calls != 1:
+		return false
+	if not stateful.undo():
+		return false
+	return (stateful._enemy_policies[enemy_id] as CountingPolicy).calls == 0
+
+
+func _test_turn_resolved_signal_and_isolation() -> bool:
+	var data := PuzzleLevelData.new()
+	data.board_size = Vector2i(3, 1)
+	data.player_cell = Vector2i(0, 0)
+	data.player_coins = 2
+	var loose := PuzzleBagSpawn.new()
+	loose.cell = Vector2i(1, 0)
+	loose.coins = 1
+	var vault := PuzzleBagSpawn.new()
+	vault.cell = Vector2i(1, 0)
+	vault.coins = 2
+	vault.required_coins = 3
+	data.bags.assign([loose, vault])
+
+	var session := PuzzleSession.new()
+	if not session.start_level(data):
+		return false
+
+	var order: Array[String] = []
+	var received: Array[TurnResult] = []
+	session.turn_resolved.connect(func(result: TurnResult) -> void:
+		order.append("turn_resolved")
+		received.append(result)
+		# Mutating the emitted snapshot must not affect session state or undo history.
+		result.state_after.get_unit_by_id(UnitState.PLAYER_ID).coins = 999
+		result.state_before.get_unit_by_id(UnitState.PLAYER_ID).coins = 888
+	)
+	session.level_won.connect(func(_coins: int, _turns: int, _score: float) -> void:
+		order.append("level_won")
+	)
+
+	if not session.submit_turn(ActionType.MOVE, Vector2i(1, 0)):
+		return false
+	if order != ["turn_resolved", "level_won"] or received.size() != 1:
+		return false
+	if session.get_board_snapshot().get_unit_by_id(UnitState.PLAYER_ID).coins != 5:
+		return false
+
+	var last_result := session.get_last_turn_result()
+	if last_result == null or last_result.picked_bag_records.size() != 2:
+		return false
+	var saw_loose := false
+	var saw_vault := false
+	for rec in last_result.picked_bag_records:
+		if rec.get("pos") != Vector2i(1, 0):
+			return false
+		if rec.get("is_vault") == true:
+			saw_vault = true
+		elif rec.get("is_vault") == false:
+			saw_loose = true
+	if not saw_loose or not saw_vault:
+		return false
+	if not session.undo():
+		return false
+	return session.get_board_snapshot().get_unit_by_id(UnitState.PLAYER_ID).coins == 2
+
+
 func _test_scene() -> bool:
 	var scene := LEVEL_SCENE.instantiate()
 	root.add_child(scene)
@@ -388,24 +504,32 @@ func _test_scene() -> bool:
 	var status := scene.get_node("%Status") as Label
 	var intent := scene.get_node("%Intent") as Label
 	var submit := scene.get_node("%Submit") as Button
+	var undo := scene.get_node("%Undo") as Button
 	var restart := scene.get_node("%Restart") as Button
-	var okay := status.text.contains("0") and status.text.contains("5 / 6") and not submit.disabled
+	var okay := status.text.contains("0") and status.text.contains("5 / 6") and not submit.disabled and undo.disabled
 	_click(board_view, Vector2i.RIGHT, MOUSE_BUTTON_RIGHT)
 	okay = okay and intent.text.contains("2")
 	submit.pressed.emit()
-	okay = okay and status.text.contains("3 / 6") and not result.visible
+	okay = okay and status.text.contains("3 / 6") and not result.visible and not undo.disabled
 
+	undo.pressed.emit()
+	okay = okay and status.text.begins_with("回合 0") and status.text.contains("5 / 6") and undo.disabled
+
+	_click(board_view, Vector2i.RIGHT, MOUSE_BUTTON_RIGHT)
+	submit.pressed.emit()
 	_click(board_view, Vector2i.RIGHT, MOUSE_BUTTON_LEFT)
 	submit.pressed.emit()
 	okay = okay and result.visible and result.text.contains("0.50") and result.text.contains("达到最优")
-	okay = okay and submit.disabled and status.text.contains("6 / 6")
+	okay = okay and submit.disabled and not undo.disabled and status.text.contains("6 / 6")
 	submit.pressed.emit()
 	okay = okay and status.text.begins_with("回合 2")
 	restart.pressed.emit()
-	okay = okay and not result.visible and not submit.disabled and status.text.begins_with("回合 0")
+	okay = okay and not result.visible and not submit.disabled and undo.disabled and status.text.begins_with("回合 0")
 	_click(board_view, Vector2i.RIGHT, MOUSE_BUTTON_LEFT)
 	submit.pressed.emit()
-	okay = okay and result.visible and result.text.contains("被击败") and submit.disabled
+	okay = okay and result.visible and result.text.contains("被击败") and submit.disabled and not undo.disabled
+	undo.pressed.emit()
+	okay = okay and not result.visible and not submit.disabled and undo.disabled and status.text.begins_with("回合 0")
 	scene.queue_free()
 	return okay
 

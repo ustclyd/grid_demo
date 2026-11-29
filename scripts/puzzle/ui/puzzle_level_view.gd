@@ -15,6 +15,7 @@ var _enemy_names: Dictionary[int, String] = {}
 @onready var _board_view: PuzzleBoardView = %Board
 @onready var _stay_button: Button = %Stay
 @onready var _submit_button: Button = %Submit
+@onready var _undo_button: Button = %Undo
 @onready var _restart_button: Button = %Restart
 
 
@@ -22,6 +23,7 @@ func _ready() -> void:
 	_board_view.cell_clicked.connect(_on_cell_clicked)
 	_stay_button.pressed.connect(_select_stay)
 	_submit_button.pressed.connect(_submit)
+	_undo_button.pressed.connect(_undo)
 	_restart_button.pressed.connect(_restart)
 	_session.level_won.connect(_on_level_won)
 	_session.level_lost.connect(_on_level_lost)
@@ -39,6 +41,7 @@ func _restart() -> void:
 		_intent_label.text = _session.last_error
 		_submit_button.disabled = true
 		_stay_button.disabled = true
+		_undo_button.disabled = true
 		return
 	_title.text = level.title
 	match _session.get_goal_mode():
@@ -95,6 +98,14 @@ func _submit() -> void:
 		_refresh()
 
 
+func _undo() -> void:
+	if not _session.undo():
+		return
+	_result.hide()
+	_selection = null
+	_select_stay()
+
+
 func _refresh() -> void:
 	var board := _session.get_board_snapshot()
 	var player := board.get_unit_by_id(PuzzleLevelData.PLAYER_ID)
@@ -109,6 +120,7 @@ func _refresh() -> void:
 	var active := _session.get_phase() == PuzzleSession.Phase.ACTIVE
 	_stay_button.disabled = not active
 	_submit_button.disabled = not active
+	_undo_button.disabled = not _session.can_undo()
 	if active:
 		_intent_label.text = _selection_text(player)
 	else:

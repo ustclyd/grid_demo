@@ -10,3 +10,12 @@ var throw_amount: int = 0
 
 func is_stationary() -> bool:
 	return type == ActionType.STAY or type == ActionType.THROW
+
+
+func duplicate_state() -> ActionIntent:
+	var copy := ActionIntent.new()
+	copy.actor_id = actor_id
+	copy.type = type
+	copy.target_pos = target_pos
+	copy.throw_amount = throw_amount
+	return copy
