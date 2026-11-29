@@ -9,7 +9,7 @@ static func create_intent(
 	target: Vector2i = Vector2i.ZERO,
 ) -> ActionIntent:
 	var unit := board.get_unit_by_id(unit_id)
-	if unit == null or not unit.alive or unit.won:
+	if unit == null or not unit.alive:
 		return null
 	if unit.stun_turns > 0 and action_type != ActionType.STAY:
 		return null

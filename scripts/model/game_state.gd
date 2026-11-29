@@ -6,8 +6,6 @@ var turn_index: int = 0
 
 var units: Array[UnitState] = []
 var bags: Array[BagState] = []
-var ultimate_bag_id: int = -1
-var map_state := GridMapState.new()
 var pressure_cells: Array[Vector2i] = []
 
 
@@ -30,7 +28,7 @@ func occupied_pressure_cells() -> Array[Vector2i]:
 	if pressure_cells.is_empty():
 		return occupied
 	for unit in units:
-		if unit.alive and not unit.won and pressure_cells.has(unit.pos):
+		if unit.alive and pressure_cells.has(unit.pos):
 			occupied.append(unit.pos)
 	return occupied
 
@@ -39,8 +37,6 @@ func duplicate_state() -> GameState:
 	var copy := GameState.new()
 	copy.board_size = board_size
 	copy.turn_index = turn_index
-	copy.ultimate_bag_id = ultimate_bag_id
-	copy.map_state = map_state.duplicate_state()
 	copy.pressure_cells = pressure_cells.duplicate()
 
 	for unit in units:

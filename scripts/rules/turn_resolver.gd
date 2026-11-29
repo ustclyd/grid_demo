@@ -6,15 +6,6 @@ const CONFLICT1_ROLE_STUNNED := "stunned"
 const CONFLICT1_ROLE_NORMAL := "normal"
 
 
-var _map_rules: MapTurnRules
-var _push_active_stayers: bool
-
-
-func _init(map_rules: MapTurnRules = null, push_active_stayers: bool = true) -> void:
-	_map_rules = map_rules
-	_push_active_stayers = push_active_stayers
-
-
 func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 	var result := TurnResult.new()
 	result.state_before = state
@@ -24,11 +15,8 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 
 	var intent_by_actor_id := _build_intent_lookup(intents)
 	for unit in result.state_after.units:
-		unit.teleported_this_turn = false
 		if unit.stun_turns > 0:
 			intent_by_actor_id.erase(unit.id)
-	if _map_rules != null:
-		_map_rules.apply_turn_start(result)
 
 	_resolve_throw_phase(result.state_after, intent_by_actor_id, result)
 	var conflict_groups := {}
@@ -36,22 +24,20 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 	var pickup_cells_by_unit_id: Dictionary[int, Vector2i] = {}
 
 	for unit in result.state_after.units:
-		if not unit.alive or unit.won:
+		if not unit.alive:
 			continue
 
-		var conflict1_role := CONFLICT1_ROLE_NORMAL
-		if not unit.teleported_this_turn:
-			unit.prev_pos = unit.pos
-			var intent: ActionIntent = intent_by_actor_id.get(unit.id)
-			if intent != null and intent.type == ActionType.MOVE:
-				if can_step(result.state_after, unit, intent.target_pos):
-					unit.pos = intent.target_pos
-					result.moved_unit_ids.append(unit.id)
-			conflict1_role = _get_conflict1_role(unit, intent)
-			if unit.stun_turns == 0 and (
-				intent == null or intent.type == ActionType.MOVE or intent.type == ActionType.STAY
-			):
-				pickup_cells_by_unit_id[unit.id] = unit.pos
+		unit.prev_pos = unit.pos
+		var intent: ActionIntent = intent_by_actor_id.get(unit.id)
+		if intent != null and intent.type == ActionType.MOVE:
+			if can_step(result.state_after, unit, intent.target_pos):
+				unit.pos = intent.target_pos
+				result.moved_unit_ids.append(unit.id)
+		var conflict1_role := _get_conflict1_role(unit, intent)
+		if unit.stun_turns == 0 and (
+			intent == null or intent.type == ActionType.MOVE or intent.type == ActionType.STAY
+		):
+			pickup_cells_by_unit_id[unit.id] = unit.pos
 		conflict1_roles[unit.id] = conflict1_role
 
 		var pos_key := _pos_key(unit.pos)
@@ -67,8 +53,6 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 	_resolve_death_drop_phase(result.state_after, result)
 	_resolve_auto_pickups(result.state_after, pickup_cells_by_unit_id, result)
 	_update_stun_after_turn(result.state_after, result)
-	if _map_rules != null:
-		_map_rules.apply_turn_end(result)
 
 	return result
 
@@ -82,9 +66,7 @@ func _build_intent_lookup(intents: Array[ActionIntent]) -> Dictionary:
 
 func _resolve_throw_phase(state_after: GameState, intent_by_actor_id: Dictionary, result: TurnResult) -> void:
 	for unit in state_after.units:
-		if not unit.alive or unit.won:
-			continue
-		if unit.teleported_this_turn:
+		if not unit.alive:
 			continue
 
 		var intent: ActionIntent = intent_by_actor_id.get(unit.id)
@@ -152,7 +134,7 @@ func _resolve_throw_knockback_phase(
 	for destination in destinations.values():
 		affected_cells[destination] = true
 	for unit in state_after.units:
-		if not unit.alive or unit.won:
+		if not unit.alive:
 			continue
 		unit.pos = destinations.get(unit.id, unit.pos)
 		if not affected_cells.has(unit.pos):
@@ -180,7 +162,7 @@ func _get_knockback_destination(
 	if unit.stun_turns > 0:
 		return unit.pos
 	var intent: ActionIntent = intent_by_actor_id.get(unit.id)
-	if not _push_active_stayers or intent == null or intent.type != ActionType.STAY:
+	if intent == null or intent.type != ActionType.STAY:
 		return unit.prev_pos
 	if _get_unit_conflict1_role(unit, intent_by_actor_id, conflict1_roles) != CONFLICT1_ROLE_STAY_PRIORITY:
 		return unit.prev_pos
@@ -329,7 +311,7 @@ func _get_next_bag_id(state_after: GameState) -> int:
 
 func _get_alive_unit_at_pos(state_after: GameState, pos: Vector2i) -> UnitState:
 	for unit in state_after.units:
-		if unit.alive and not unit.won and unit.pos == pos:
+		if unit.alive and unit.pos == pos:
 			return unit
 	return null
 

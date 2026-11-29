@@ -90,7 +90,7 @@ func _test_late_trap() -> bool:
 func _living_units(board: GameState) -> int:
 	var count := 0
 	for unit in board.units:
-		if unit.alive and not unit.won:
+		if unit.alive:
 			count += 1
 	return count
 

@@ -65,7 +65,7 @@ func preview_enemy_intent(unit_id: int) -> ActionIntent:
 	if _phase != Phase.ACTIVE or not _enemy_policies.has(unit_id):
 		return null
 	var unit := _board.get_unit_by_id(unit_id)
-	if not unit.alive or unit.won:
+	if not unit.alive:
 		return null
 	if unit.stun_turns > 0:
 		return PuzzleActions.create_intent(_board, unit_id, ActionType.STAY)
@@ -93,7 +93,7 @@ func submit_turn(action_type: String, target: Vector2i = Vector2i.ZERO) -> bool:
 
 	var intents: Array[ActionIntent] = [player_intent]
 	for unit in _board.units:
-		if unit.id == PuzzleLevelData.PLAYER_ID or not unit.alive or unit.won:
+		if unit.id == PuzzleLevelData.PLAYER_ID or not unit.alive:
 			continue
 		var intent := preview_enemy_intent(unit.id)
 		if intent == null:

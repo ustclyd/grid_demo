@@ -14,7 +14,7 @@ func choose_intent(board: GameState, unit_id: int, player_id: int) -> ActionInte
 	var unit := board.get_unit_by_id(unit_id)
 	var occupied: Dictionary[Vector2i, bool] = {}
 	for other in board.units:
-		if other.id != unit_id and other.alive and not other.won:
+		if other.id != unit_id and other.alive:
 			occupied[other.pos] = true
 
 	var target := Vector2i(-1, -1)

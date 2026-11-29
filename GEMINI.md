@@ -34,7 +34,7 @@
 - **关卡开发双 Agent 工作法**：设计新关卡时，区分“出题与参考解/活局死路分析”和“只看题面与公开规则的独立盲解”，最后用生产 `PuzzleSession` 跑回放与状态审计，并交由用户实玩定标难度。
 
 ## 5. 验证、日志与 Git 同步流程
-- **运行测试**：新增脚本或切换工作区时先运行 `& 'D:\Godot\Godot_v4.6.1-stable_win64_console.exe' --headless --path 'D:\GameDev\grid_demo' --import`。改动共享规则后跑相关回归测试（`stay_push_smoke`、`auto_pickup_smoke`、`portal_bag_smoke` 及受影响的 `puzzle_level*_smoke`），确保全部退出码为 `0`。
+- **运行测试**：新增脚本或切换工作区时先运行 `& 'D:\Godot\Godot_v4.6.1-stable_win64_console.exe' --headless --path 'D:\GameDev\grid_demo' --import`。改动共享规则后跑相关回归测试（`stay_push_smoke`、`auto_pickup_smoke` 及受影响的 `puzzle_level*_smoke`），确保全部退出码为 `0`。
 - **过程日志**：每个有结果的阶段（`Design` / `Implementation` / `Test` / `Sync`）用 `grid-demo-workflow` 技能的 `Add-GridDemoLog.ps1` 追加记录到当日 Obsidian 日志。
 - **审慎提交**：只暂存本轮明确交付的文件，提交前检查 `git diff --cached --check` 与 `git diff --cached`；提交后确认 `.git/hooks/post-commit` 调用 `scripts/update_obsidian_log.ps1` 已写入当日日志的「今日提交」。不为了记日志做空提交。
 - **推送远端**：当用户要求 `push` 时，在项目根目录执行：

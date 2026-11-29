@@ -98,7 +98,7 @@ func _draw_bags(origin: Vector2, side: float) -> void:
 
 func _draw_units(origin: Vector2, side: float) -> void:
 	for unit in _board.units:
-		if not unit.alive or unit.won:
+		if not unit.alive:
 			continue
 		var center := origin + (Vector2(unit.pos) + Vector2(0.5, 0.5)) * side
 		var is_player := unit.id == PuzzleLevelData.PLAYER_ID
