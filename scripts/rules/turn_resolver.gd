@@ -423,7 +423,8 @@ func _compare_unit_priority(a: UnitState, b: UnitState) -> int:
 		return -1 if a.entry_coins < b.entry_coins else 1
 
 	if a.id != b.id:
-		return -1 if a.id < b.id else 1
+		# Smaller ID always loses exact ties (so player ID=1 cannot win equal-coin collisions).
+		return 1 if a.id < b.id else -1
 
 	return 0
 

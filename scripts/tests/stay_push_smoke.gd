@@ -17,6 +17,7 @@ func _init() -> void:
 		"stunned occupant loses in conflict two": _test_stun_priority_in_conflict_two,
 		"stun blocks movement, pick, and throw": _test_stun_blocks_actions,
 		"another hit renews stun and a clear turn ends it": _test_stun_renewal_and_recovery,
+		"smaller id always loses exact ties in both conflicts": _test_smaller_id_always_loses_ties,
 	}
 	var failures := 0
 	for label in cases:
@@ -309,6 +310,54 @@ func _test_stun_renewal_and_recovery() -> bool:
 
 	var recovered := resolver.resolve_turn(clear_turn.state_after, [move])
 	return recovered.moved_unit_ids == [2] and recovered.state_after.get_unit_by_id(2).pos == destination
+
+
+func _test_smaller_id_always_loses_ties() -> bool:
+	var resolver := TurnResolver.new()
+	var target := Vector2i(2, 2)
+
+	# Conflict 1: equal coins & entry_coins -> smaller ID loses regardless of unit array order.
+	for reverse_order in [false, true]:
+		var u1 := _unit(1, Vector2i(1, 2), 3)
+		var u2 := _unit(2, Vector2i(3, 2), 3)
+		var units: Array[UnitState] = [u1, u2]
+		if reverse_order:
+			units.reverse()
+		var result := resolver.resolve_turn(_board(units), [
+			_action(1, ActionType.MOVE, target),
+			_action(2, ActionType.MOVE, target),
+		])
+		if result.conflict1_survivor_unit_ids != [2] or result.conflict1_defeated_unit_ids != [1]:
+			return false
+
+	# Entry coins still take precedence over ID when current coins match.
+	var lower_entry := _unit(1, Vector2i(1, 2), 3)
+	lower_entry.entry_coins = 2
+	var higher_entry := _unit(2, Vector2i(3, 2), 3)
+	higher_entry.entry_coins = 3
+	var entry_result := resolver.resolve_turn(_board([lower_entry, higher_entry]), [
+		_action(1, ActionType.MOVE, target),
+		_action(2, ActionType.MOVE, target),
+	])
+	if entry_result.conflict1_survivor_unit_ids != [1] or entry_result.conflict1_defeated_unit_ids != [2]:
+		return false
+
+	# Conflict 2: simultaneous knockback landing tie -> larger ID wins, smaller ID loses.
+	var left := Vector2i(1, 2)
+	var right := Vector2i(3, 2)
+	var c2_state := _board([
+		_unit(1, Vector2i(0, 2), 5), _unit(2, left, 2),
+		_unit(3, Vector2i(4, 2), 5), _unit(4, right, 2),
+	])
+	var c2_result := resolver.resolve_turn(c2_state, [
+		_action(1, ActionType.THROW, left, 2), _action(2, ActionType.STAY),
+		_action(3, ActionType.THROW, right, 2), _action(4, ActionType.STAY),
+	])
+	return (
+		c2_result.conflict2_survivor_unit_ids == [4]
+		and c2_result.conflict2_defeated_unit_ids == [2]
+		and c2_result.stun_next_turn_unit_ids == [4]
+	)
 
 
 func _board(units: Array[UnitState]) -> GameState:
