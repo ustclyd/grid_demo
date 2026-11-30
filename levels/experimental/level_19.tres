@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="PuzzleLevelData" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_level_data.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_enemy_spawn.gd" id="2_enemy"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/experimental/puzzle_stun_hunter_policy.gd" id="3_hunter"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_sentry_policy.gd" id="4_sentry"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_bouncer_policy.gd" id="5_bouncer"]
+
+[sub_resource type="Resource" id="stun_hunter"]
+script = ExtResource("3_hunter")
+kind = 12
+
+[sub_resource type="Resource" id="sentry"]
+script = ExtResource("4_sentry")
+
+[sub_resource type="Resource" id="bouncer"]
+script = ExtResource("5_bouncer")
+kind = 2
+endpoint_a = Vector2i(1, 0)
+endpoint_b = Vector2i(1, 1)
+
+[sub_resource type="Resource" id="enemy_hunter"]
+script = ExtResource("2_enemy")
+cell = Vector2i(2, 0)
+coins = 0
+policy = SubResource("stun_hunter")
+
+[sub_resource type="Resource" id="enemy_sentry"]
+script = ExtResource("2_enemy")
+cell = Vector2i(2, 1)
+coins = 1
+policy = SubResource("sentry")
+
+[sub_resource type="Resource" id="enemy_bouncer"]
+script = ExtResource("2_enemy")
+cell = Vector2i(1, 0)
+coins = 2
+policy = SubResource("bouncer")
+
+[resource]
+script = ExtResource("1_level")
+title = "19 · 闻晕而动（实验新敌）"
+play_hint = "同一回合末，玩家存活且 B4、B1、A4、C3 四块压板均被占住即通关
+硬直猎手（实验新敌）：有其他存活硬直棋子时朝最近者走一格（同距先上后左），否则待机
+守卫原地待机 · 折返兵往返 B1 ↔ B2"
+board_size = Vector2i(4, 4)
+player_cell = Vector2i(0, 2)
+player_coins = 3
+enemies = Array[ExtResource("2_enemy")]([SubResource("enemy_hunter"), SubResource("enemy_sentry"), SubResource("enemy_bouncer")])
+pressure_cells = Array[Vector2i]([Vector2i(1, 3), Vector2i(1, 0), Vector2i(0, 3), Vector2i(2, 2)])
+optimal_turns = 12

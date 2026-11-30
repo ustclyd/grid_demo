@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="PuzzleLevelData" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_level_data.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_enemy_spawn.gd" id="2_enemy"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_watcher_policy.gd" id="3_watcher"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_bouncer_policy.gd" id="4_bouncer"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_bag_spawn.gd" id="5_bag"]
+
+[sub_resource type="Resource" id="watcher_r1"]
+script = ExtResource("3_watcher")
+kind = 6
+radius = 1
+
+[sub_resource type="Resource" id="watcher_r2"]
+script = ExtResource("3_watcher")
+kind = 6
+radius = 2
+
+[sub_resource type="Resource" id="bouncer_east"]
+script = ExtResource("4_bouncer")
+kind = 2
+endpoint_a = Vector2i(3, 2)
+endpoint_b = Vector2i(4, 2)
+
+[sub_resource type="Resource" id="enemy_w1"]
+script = ExtResource("2_enemy")
+cell = Vector2i(1, 1)
+coins = 0
+policy = SubResource("watcher_r1")
+
+[sub_resource type="Resource" id="enemy_w2"]
+script = ExtResource("2_enemy")
+cell = Vector2i(4, 0)
+coins = 0
+policy = SubResource("watcher_r2")
+
+[sub_resource type="Resource" id="enemy_bouncer"]
+script = ExtResource("2_enemy")
+cell = Vector2i(3, 2)
+coins = 1
+policy = SubResource("bouncer_east")
+
+[sub_resource type="Resource" id="bag_a3"]
+script = ExtResource("5_bag")
+cell = Vector2i(0, 2)
+coins = 1
+
+[resource]
+script = ExtResource("1_level")
+title = "18 · 远推脱钩"
+play_hint = "同一回合末，玩家存活且 A1、D2、D3、A4 四块压板均被占住即通关
+B2 警戒兵半径 1 · E1 警戒兵半径 2（仅在半径内追向你的回合起点，否则待机）
+折返兵往返 D3 ↔ E3"
+board_size = Vector2i(5, 4)
+player_cell = Vector2i(0, 3)
+player_coins = 2
+enemies = Array[ExtResource("2_enemy")]([SubResource("enemy_w1"), SubResource("enemy_w2"), SubResource("enemy_bouncer")])
+bags = Array[ExtResource("5_bag")]([SubResource("bag_a3")])
+pressure_cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(3, 1), Vector2i(3, 2), Vector2i(0, 3)])
+optimal_turns = 12

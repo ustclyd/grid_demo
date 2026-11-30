@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="PuzzleLevelData" load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_level_data.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_enemy_spawn.gd" id="2_enemy"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_fixed_thrower_policy.gd" id="3_thrower"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_patroller_policy.gd" id="4_patrol"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_bouncer_policy.gd" id="5_bouncer"]
+
+[sub_resource type="Resource" id="fixed_thrower"]
+script = ExtResource("3_thrower")
+kind = 9
+target_cell = Vector2i(2, 0)
+
+[sub_resource type="Resource" id="patrol_4"]
+script = ExtResource("4_patrol")
+kind = 3
+route = Array[Vector2i]([Vector2i(2, 0), Vector2i(3, 0), Vector2i(3, 1), Vector2i(2, 1)])
+
+[sub_resource type="Resource" id="bouncer_east"]
+script = ExtResource("5_bouncer")
+kind = 2
+endpoint_a = Vector2i(3, 2)
+endpoint_b = Vector2i(4, 2)
+
+[sub_resource type="Resource" id="patrol_3"]
+script = ExtResource("4_patrol")
+kind = 3
+route = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)])
+
+[sub_resource type="Resource" id="enemy_ft"]
+script = ExtResource("2_enemy")
+cell = Vector2i(0, 0)
+coins = 4
+policy = SubResource("fixed_thrower")
+
+[sub_resource type="Resource" id="enemy_p4"]
+script = ExtResource("2_enemy")
+cell = Vector2i(2, 0)
+coins = 2
+policy = SubResource("patrol_4")
+
+[sub_resource type="Resource" id="enemy_b2"]
+script = ExtResource("2_enemy")
+cell = Vector2i(3, 2)
+coins = 1
+policy = SubResource("bouncer_east")
+
+[sub_resource type="Resource" id="enemy_p3"]
+script = ExtResource("2_enemy")
+cell = Vector2i(1, 1)
+coins = 2
+policy = SubResource("patrol_3")
+
+[resource]
+script = ExtResource("1_level")
+title = "16 · 借炮抢弹"
+play_hint = "同一回合末，玩家存活且 A1、D1、D3、B3、A4 五块压板均被占住即通关
+定点投手守 A1 瞄准 C1 · 四拍巡回 C1 → D1 → D2 → C2 → C1
+折返 D3 ↔ E3 · 三拍巡回 B2 → C2 → B3 → B2"
+board_size = Vector2i(5, 4)
+player_cell = Vector2i(4, 3)
+player_coins = 0
+enemies = Array[ExtResource("2_enemy")]([SubResource("enemy_ft"), SubResource("enemy_p4"), SubResource("enemy_b2"), SubResource("enemy_p3")])
+pressure_cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(3, 0), Vector2i(3, 2), Vector2i(1, 2), Vector2i(0, 3)])
+optimal_turns = 13
