@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/puzzle/puzzle_level_data.gd" id="1_level"]
 [ext_resource type="Script" path="res://scripts/puzzle/puzzle_enemy_spawn.gd" id="2_enemy"]
-[ext_resource type="Script" path="res://scripts/puzzle/enemies/experimental/puzzle_stun_hunter_policy.gd" id="3_hunter"]
+[ext_resource type="Script" path="res://archive/pressure_plates/enemies/puzzle_stun_hunter_policy.gd" id="3_hunter"]
 [ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_sentry_policy.gd" id="4_sentry"]
 [ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_bouncer_policy.gd" id="5_bouncer"]
 
