@@ -83,7 +83,7 @@ required_coins = 6
 script = ExtResource("1_level")
 title = "09 · 六库·往返"
 play_hint = "金库「库3→+2」表示恰持 3 币可领 2 币，结算先拾散币
-移动或主动待机后留在目标格并生还，就能开库，敌人也能开
+起手未硬直且本轮未被砸中的存活棋子，回合结束自动拾币并尝试开库，敌人也能开
 守卫待机 · 折返兵往返 E1 / D1 · 警戒兵只追回合开始时相邻的玩家"
 board_size = Vector2i(5, 4)
 player_cell = Vector2i(3, 1)

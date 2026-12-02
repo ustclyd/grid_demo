@@ -24,8 +24,8 @@ func _run() -> void:
 	var measured: bool = (
 		stats.get("shortest") == LEVEL.optimal_turns
 		and stats.get("shortest_count") == 24
-		and stats.get("total_active_states") == 4763
-		and stats.get("winnable_active_states") == 4457
+		and stats.get("total_active_states") == 5309
+		and stats.get("winnable_active_states") == 4829
 		and stats.get("opening_actions") == 4
 		and stats.get("winnable_openings") == 1
 		and stats.get("opening_live_dead_ends") == 2

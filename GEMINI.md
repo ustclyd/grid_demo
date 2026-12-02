@@ -24,7 +24,7 @@
   5. 批量击退（基于首次冲突后的同一棋盘：主动待机沿投掷方向推 1 格，移动/投掷回本轮起点，已硬直留原格；同向多袋推 1 格，异向抵消）；
   6. 二次冲突（常规排序，无主动待机优先）；
   7. 死亡掉币；
-  8. 自动拾币与精确余额金库开启（先收散币/掉落，再判精确余额开库；硬直开局、本轮投手、被推离目标者不具备拾取资格）；
+  8. 自动拾币与精确余额金库开启（先收散币/掉落，再判精确余额开库；仅「起手未硬直且本轮未受击退」的存活棋子具备拾取/开库资格，含正常投掷者；凡起手硬直或本轮被钱袋砸中者均不拾取也不开库）；
   9. 更新硬直与地图附加状态，判定胜负（金币全收 / 同步压板）。
 - **统一入口与底层冻结红线**：实玩 UI（`PuzzleLevelView`）、敌人策略（`PuzzleEnemyPolicy`）与 BFS 审计求解器（`scripts/tests/puzzle_state_audit.gd`）必须共用 `PuzzleSession` / `TurnResolver`；若新增带记忆的敌人或地图机制，必须同步纳入快照、`fork()` 和求解状态键。现阶段冻结底层 9 步结算与纯矩形棋盘，不在未经用户明确允许的情况下修改底层核心代码或往基础结算里加新特例。
 
@@ -44,7 +44,7 @@
 - **实验关与新敌人隔离清理规范**：头脑风暴阶段允许设计新的三楼敌人策略与实验关卡，但不得改动一、二楼底层核心逻辑；未入选关卡立即删除清理，暂搁置的方向移入 `archive/`，避免在主线形成垃圾代码。
 
 ## 5. 验证、日志与 Git 同步流程
-- **运行测试**：新增脚本或切换工作区时先运行 `& 'D:\Godot\Godot_v4.6.1-stable_win64_console.exe' --headless --path 'D:\GameDev\grid_demo' --import`。改动共享规则后跑相关回归测试（`stay_push_smoke`、`auto_pickup_smoke` 及受影响的 `puzzle_level*_smoke`），确保全部退出码为 `0`。
+- **运行测试**：新增脚本或切换工作区时先运行 `& 'D:\Godot\Godot_v4.6.1-stable_win64_console.exe' --headless --path 'D:\GameDev\grid_demo' --import`。改动共享规则后跑相关回归测试（`stay_push_smoke`、`auto_pickup_smoke`、`turn_resolver_robustness_smoke`、`puzzle_level_smoke` 及所有保留关 `puzzle_level*_smoke`），确保全部退出码为 `0`。
 - **过程日志**：每个有结果的阶段（`Design` / `Implementation` / `Test` / `Sync`）用 `grid-demo-workflow` 技能的 `Add-GridDemoLog.ps1` 追加记录到当日 Obsidian 日志。
 - **审慎提交**：只暂存本轮明确交付的文件，提交前检查 `git diff --cached --check` 与 `git diff --cached`；提交后确认 `.git/hooks/post-commit` 调用 `scripts/update_obsidian_log.ps1` 已写入当日日志的「今日提交」。不为了记日志做空提交。
 - **推送远端**：当用户要求 `push` 时，在项目根目录执行：

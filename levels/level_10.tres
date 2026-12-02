@@ -62,7 +62,7 @@ script = ExtResource("1_level")
 title = "10 · 三路引渡"
 play_hint = "警戒兵在两格内追向你的回合起点 · 投手也瞄准回合起点
 「库0→+1」表示余额恰好为 0 时可领 1 币，先拾本格散币
-移动或主动待机后留在目标格生还的棋子可以开库"
+起手未硬直且本轮未被砸中的存活棋子可以开库"
 board_size = Vector2i(5, 4)
 player_cell = Vector2i(1, 0)
 player_coins = 2

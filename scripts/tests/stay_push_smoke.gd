@@ -6,10 +6,10 @@ func _init() -> void:
 	var cases := {
 		"push after conflict one, with bag left at impact": _test_push_after_conflict_one,
 		"two-cell diagonal throw pushes one cell": _test_diagonal_push,
-		"board edge keeps the stayer in place": _test_board_edge,
+		"board edge keeps the stayer in place without swallowing the bag": _test_board_edge,
 		"legacy landing for actions other than active stay": _test_only_active_stay_pushes,
 		"two throws from the same direction push once": _test_same_direction,
-		"mixed directions cancel even with a late matching throw": _test_mixed_directions,
+		"mixed directions cancel and block pickup": _test_mixed_directions,
 		"occupied landing triggers conflict two and a drop": _test_occupied_landing,
 		"simultaneous hits use the same board in either order": _test_simultaneous_hits,
 		"simultaneous landings on one tile are resolved together": _test_shared_landing,
@@ -18,6 +18,7 @@ func _init() -> void:
 		"stun blocks movement, pick, and throw": _test_stun_blocks_actions,
 		"another hit renews stun and a clear turn ends it": _test_stun_renewal_and_recovery,
 		"smaller id always loses exact ties in both conflicts": _test_smaller_id_always_loses_ties,
+		"wall-edge hit followed by attacker kill collects bag and drop": _test_wall_edge_follow_up_kill,
 	}
 	var failures := 0
 	for label in cases:
@@ -68,17 +69,36 @@ func _test_diagonal_push() -> bool:
 
 func _test_board_edge() -> bool:
 	var impact := Vector2i(6, 2)
+	var resolver := TurnResolver.new()
 	var state := _board([_unit(1, Vector2i(5, 2), 5), _unit(2, impact, 1)])
-	var result := TurnResolver.new().resolve_turn(state, [
+	var hit := resolver.resolve_turn(state, [
 		_action(1, ActionType.THROW, impact, 2),
 		_action(2, ActionType.STAY),
 	])
-	var guard := result.state_after.get_unit_by_id(2)
-	return (
-		_has_knockback(result, 2, impact, impact)
+	var guard := hit.state_after.get_unit_by_id(2)
+	if not (
+		_has_knockback(hit, 2, impact, impact)
 		and guard.alive and guard.pos == impact and guard.stun_turns == 1
-		and guard.coins == 3 and result.state_after.bags.is_empty()
-		and result.picked_bag_records.size() == 1 and result.picked_bag_records[0]["unit_id"] == 2
+		and guard.coins == 1 and hit.picked_bag_records.is_empty()
+		and hit.state_after.bags.size() == 1 and hit.state_after.bags[0].pos == impact
+		and hit.state_after.bags[0].coins == 2
+	):
+		return false
+	# Recovery turn: still stunned at turn start -> cannot pick up yet.
+	var recovery := resolver.resolve_turn(hit.state_after, [
+		_action(1, ActionType.STAY), _action(2, ActionType.STAY),
+	])
+	var rec_guard := recovery.state_after.get_unit_by_id(2)
+	if rec_guard.stun_turns != 0 or rec_guard.coins != 1 or recovery.state_after.bags.size() != 1:
+		return false
+	# Post-recovery clear turn: un-hit & un-stunned -> finally picks up the $2 bag.
+	var collect := resolver.resolve_turn(recovery.state_after, [
+		_action(1, ActionType.STAY), _action(2, ActionType.STAY),
+	])
+	var final_guard := collect.state_after.get_unit_by_id(2)
+	return (
+		final_guard.coins == 3 and collect.state_after.bags.is_empty()
+		and collect.picked_bag_records.size() == 1 and collect.picked_bag_records[0]["unit_id"] == 2
 	)
 
 
@@ -144,7 +164,11 @@ func _test_mixed_directions() -> bool:
 		var guard := result.state_after.get_unit_by_id(4)
 		if result.thrown_bag_records.size() != 3 or result.knocked_back_unit_ids != [4]:
 			return false
-		if not _has_knockback(result, 4, impact, impact) or guard.pos != impact or guard.stun_turns != 1:
+		if (
+			not _has_knockback(result, 4, impact, impact) or guard.pos != impact
+			or guard.stun_turns != 1 or guard.coins != 1 or not result.picked_bag_records.is_empty()
+			or result.state_after.bags.size() != 3
+		):
 			return false
 	return true
 
@@ -357,6 +381,29 @@ func _test_smaller_id_always_loses_ties() -> bool:
 		c2_result.conflict2_survivor_unit_ids == [4]
 		and c2_result.conflict2_defeated_unit_ids == [2]
 		and c2_result.stun_next_turn_unit_ids == [4]
+	)
+
+
+func _test_wall_edge_follow_up_kill() -> bool:
+	var attacker_pos := Vector2i(5, 2)
+	var edge := Vector2i(6, 2)
+	var resolver := TurnResolver.new()
+	var state := _board([_unit(1, attacker_pos, 4), _unit(2, edge, 1)])
+	var hit := resolver.resolve_turn(state, [
+		_action(1, ActionType.THROW, edge, 2), _action(2, ActionType.STAY),
+	])
+	if hit.state_after.get_unit_by_id(2).coins != 1 or hit.state_after.bags.size() != 1:
+		return false
+	var kill := resolver.resolve_turn(hit.state_after, [
+		_action(1, ActionType.MOVE, edge), _action(2, ActionType.STAY),
+	])
+	var attacker := kill.state_after.get_unit_by_id(1)
+	var guard := kill.state_after.get_unit_by_id(2)
+	# Attacker ($2) kills stunned guard ($1S) and collects both the $2 thrown bag and the $1 death drop (-> $5).
+	return (
+		attacker.alive and not guard.alive and attacker.pos == edge
+		and attacker.coins == 5 and kill.state_after.bags.is_empty()
+		and kill.picked_bag_records.size() == 2
 	)
 
 

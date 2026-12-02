@@ -1,8 +1,22 @@
 
 extends SceneTree
 
-const LEVEL_01: PuzzleLevelData = preload("res://levels/level_01.tres")
 const LEVEL_SCENE: PackedScene = preload("res://scenes/PuzzleLevel.tscn")
+
+
+static func _fixture_level() -> PuzzleLevelData:
+	var data := PuzzleLevelData.new()
+	data.title = "Fixture · 边缘守卫"
+	data.board_size = Vector2i(2, 1)
+	data.player_cell = Vector2i(0, 0)
+	data.player_coins = 5
+	data.optimal_turns = 2
+	var sentry := PuzzleEnemySpawn.new()
+	sentry.cell = Vector2i(1, 0)
+	sentry.coins = 1
+	sentry.policy = PuzzleSentryPolicy.new()
+	data.enemies.append(sentry)
+	return data
 
 
 class ProbePolicy extends PuzzleEnemyPolicy:
@@ -73,14 +87,15 @@ func _run() -> void:
 
 
 func _test_optimal_first_level() -> bool:
+	var level := _fixture_level()
 	var session := PuzzleSession.new()
-	if not session.start_level(LEVEL_01):
+	if not session.start_level(level):
 		return false
 	var starting_intents := PuzzleActions.list_intents(session.get_board_snapshot(), PuzzleLevelData.PLAYER_ID)
 	var types: Array[String] = []
 	for intent in starting_intents:
 		types.append(intent.type)
-		if not session.start_level(LEVEL_01) or not session.submit_turn(intent.type, intent.target_pos):
+		if not session.start_level(level) or not session.submit_turn(intent.type, intent.target_pos):
 			return false
 		if session.get_phase() == PuzzleSession.Phase.WON:
 			return false
@@ -91,37 +106,43 @@ func _test_optimal_first_level() -> bool:
 	session.level_won.connect(func(coins: int, turns: int, score: float) -> void:
 		scores.append([coins, turns, score])
 	)
-	if not session.start_level(LEVEL_01) or not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
+	if not session.start_level(level) or not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
 		return false
 	var after_throw := session.get_board_snapshot()
-	if after_throw.get_unit_by_id(2).stun_turns != 1 or session.get_phase() != PuzzleSession.Phase.ACTIVE:
+	if (
+		after_throw.get_unit_by_id(2).stun_turns != 1
+		or after_throw.get_unit_by_id(2).coins != 1
+		or after_throw.bags.size() != 1
+		or session.get_phase() != PuzzleSession.Phase.ACTIVE
+	):
 		return false
 	if not session.submit_turn(ActionType.MOVE, Vector2i.RIGHT):
 		return false
 	var after_win := session.get_board_snapshot()
 	return (
-		session.get_phase() == PuzzleSession.Phase.WON and LEVEL_01.optimal_turns == 2
+		session.get_phase() == PuzzleSession.Phase.WON and level.optimal_turns == 2
 		and after_win.turn_index == 2 and after_win.get_unit_by_id(1).coins == 6
 		and scores == [[1, 2, 0.5]]
 	)
 
 
 func _test_outcomes_and_restart() -> bool:
+	var level := _fixture_level()
 	var session := PuzzleSession.new()
 	var losses: Array[int] = []
 	var scores: Array[float] = []
 	session.level_lost.connect(func(turns: int) -> void: losses.append(turns))
 	session.level_won.connect(func(_coins: int, _turns: int, score: float) -> void: scores.append(score))
 
-	if not session.start_level(LEVEL_01) or not session.submit_turn(ActionType.MOVE, Vector2i.RIGHT):
+	if not session.start_level(level) or not session.submit_turn(ActionType.MOVE, Vector2i.RIGHT):
 		return false
 	if session.get_phase() != PuzzleSession.Phase.LOST or losses != [1] or session.submit_turn(ActionType.STAY):
 		return false
-	if not session.start_level(LEVEL_01) or not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
+	if not session.start_level(level) or not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
 		return false
 	if not session.submit_turn(ActionType.MOVE, Vector2i.RIGHT) or session.submit_turn(ActionType.STAY):
 		return false
-	if scores != [0.5] or session.get_board_snapshot().turn_index != 2 or not session.start_level(LEVEL_01):
+	if scores != [0.5] or session.get_board_snapshot().turn_index != 2 or not session.start_level(level):
 		return false
 	var snapshot := session.get_board_snapshot()
 	snapshot.get_unit_by_id(1).coins = 100
@@ -134,13 +155,14 @@ func _test_outcomes_and_restart() -> bool:
 
 
 func _test_slower_solution() -> bool:
+	var level := _fixture_level()
 	var session := PuzzleSession.new()
 	var scores: Array = []
 	session.level_won.connect(func(coins: int, turns: int, score: float) -> void:
 		scores.append([coins, turns, score])
 	)
 	return (
-		session.start_level(LEVEL_01) and session.submit_turn(ActionType.STAY)
+		session.start_level(level) and session.submit_turn(ActionType.STAY)
 		and session.submit_turn(ActionType.THROW, Vector2i.RIGHT) and session.submit_turn(ActionType.MOVE, Vector2i.RIGHT)
 		and scores.size() == 1 and scores[0][0] == 1 and scores[0][1] == 3
 		and is_equal_approx(scores[0][2], 1.0 / 3.0)
@@ -149,7 +171,7 @@ func _test_slower_solution() -> bool:
 
 func _test_intent_validation() -> bool:
 	var session := PuzzleSession.new()
-	if not session.start_level(LEVEL_01):
+	if not session.start_level(_fixture_level()):
 		return false
 	if session.submit_turn(ActionType.THROW, Vector2i.ZERO) or session.submit_turn(ActionType.MOVE, Vector2i(2, 0)):
 		return false
@@ -168,7 +190,7 @@ func _test_intent_validation() -> bool:
 
 func _test_bad_level_data() -> bool:
 	var session := PuzzleSession.new()
-	if not session.start_level(LEVEL_01) or session.start_level(null):
+	if not session.start_level(_fixture_level()) or session.start_level(null):
 		return false
 	var data := PuzzleLevelData.new()
 	if session.start_level(data):
@@ -238,7 +260,7 @@ func _test_zero_coin_enemy() -> bool:
 
 func _test_no_temp_unit_metadata() -> bool:
 	var session := PuzzleSession.new()
-	if not session.start_level(LEVEL_01) or not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
+	if not session.start_level(_fixture_level()) or not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
 		return false
 	for unit in session.get_board_snapshot().units:
 		if unit.has_meta("conflict1_role"):
@@ -266,7 +288,7 @@ func _test_fork_policy_isolation() -> bool:
 
 func _test_goal_mode_and_progress() -> bool:
 	var coin_session := PuzzleSession.new()
-	if not coin_session.start_level(LEVEL_01):
+	if not coin_session.start_level(_fixture_level()):
 		return false
 	if (
 		coin_session.get_goal_mode() != PuzzleSession.GoalMode.COLLECT_COINS
@@ -383,7 +405,7 @@ func _test_displaced_enemies_return_home() -> bool:
 
 func _test_undo_and_fork_history() -> bool:
 	var session := PuzzleSession.new()
-	if not session.start_level(LEVEL_01):
+	if not session.start_level(_fixture_level()):
 		return false
 	if session.can_undo() or session.undo():
 		return false
@@ -497,6 +519,7 @@ func _test_turn_resolved_signal_and_isolation() -> bool:
 
 func _test_scene() -> bool:
 	var scene := LEVEL_SCENE.instantiate()
+	scene.level = _fixture_level()
 	root.add_child(scene)
 	await process_frame
 	var board_view := scene.get_node("%Board") as PuzzleBoardView

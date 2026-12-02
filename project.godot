@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="grid_demo"
-run/main_scene="res://scenes/PuzzleLevel.tscn"
+run/main_scene="res://scenes/PuzzleLevel05.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 

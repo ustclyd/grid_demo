@@ -10,16 +10,14 @@ const DESIGN_ROUTE := [
 	[ActionType.MOVE, Vector2i(1, 3)], [ActionType.MOVE, Vector2i(2, 2)],
 	[ActionType.THROW, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(2, 3)],
 	[ActionType.MOVE, Vector2i(1, 2)], [ActionType.THROW, Vector2i(3, 0)],
-	[ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(3, 0)],
-	[ActionType.THROW, Vector2i(3, 1)], [ActionType.MOVE, Vector2i(2, 0)],
-	[ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(1, 2)],
-	[ActionType.THROW, Vector2i(2, 1)], [ActionType.THROW, Vector2i(3, 2)],
-	[ActionType.THROW, Vector2i(1, 1)], [ActionType.STAY, Vector2i(1, 2)],
-	[ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(3, 0)],
-	[ActionType.MOVE, Vector2i(3, 1)], [ActionType.MOVE, Vector2i(3, 2)],
-	[ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(1, 2)],
-	[ActionType.MOVE, Vector2i(0, 1)], [ActionType.THROW, Vector2i(1, 0)],
-	[ActionType.MOVE, Vector2i(1, 0)], [ActionType.MOVE, Vector2i(1, 1)],
+	[ActionType.MOVE, Vector2i(2, 1)], [ActionType.THROW, Vector2i(3, 1)],
+	[ActionType.MOVE, Vector2i(2, 0)], [ActionType.MOVE, Vector2i(2, 1)],
+	[ActionType.MOVE, Vector2i(1, 2)], [ActionType.THROW, Vector2i(2, 1)],
+	[ActionType.THROW, Vector2i(2, 2)], [ActionType.THROW, Vector2i(1, 1)],
+	[ActionType.MOVE, Vector2i(2, 1)], [ActionType.STAY, Vector2i(2, 1)],
+	[ActionType.MOVE, Vector2i(3, 0)], [ActionType.MOVE, Vector2i(3, 1)],
+	[ActionType.MOVE, Vector2i(2, 2)], [ActionType.MOVE, Vector2i(1, 1)],
+	[ActionType.THROW, Vector2i(1, 0)], [ActionType.MOVE, Vector2i(1, 0)],
 ]
 const BLIND_ROUTE := [
 	[ActionType.THROW, Vector2i(3, 0)], [ActionType.MOVE, Vector2i(3, 0)],
@@ -52,7 +50,7 @@ func _run() -> void:
 	var scene := await _test_scene()
 	var passed := designer and blind and pickup and scene
 	if passed:
-		print("puzzle_level_09_smoke: PASS (two 32-turn wins, exact wallet, UI and restart)")
+		print("puzzle_level_09_smoke: PASS (28/32-turn wins, exact wallet, throw-open vault, UI and restart)")
 	else:
 		push_error("puzzle_level_09_smoke: designer=%s blind=%s pickup=%s scene=%s" % [
 			designer, blind, pickup, scene,
@@ -83,6 +81,15 @@ func _test_route(route: Array, enemy_opens_first: bool) -> bool:
 				return false
 		if index == 1 and not enemy_opens_first:
 			if _has_vault(board, D1) or player.coins != 5:
+				return false
+		# Under unified Step-8, T20 throwing from B3 (1,2) trims 3->2 and opens vault B3 (库2->+2) immediately.
+		if index == 19 and enemy_opens_first:
+			if _has_vault(board, Vector2i(1, 2)) or player.coins != 4:
+				return false
+		# T27 wall-edge throw stuns Sentry@B1 without letting it swallow the $12 bag.
+		if index == 26 and enemy_opens_first:
+			var sentry := board.get_unit_by_id(2)
+			if sentry.stun_turns != 1 or sentry.coins != 1:
 				return false
 	if game.get_phase() != PuzzleSession.Phase.WON:
 		print("Final board: player holds ", game.get_board_snapshot().units[0].coins)

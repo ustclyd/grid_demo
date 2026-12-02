@@ -21,7 +21,6 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 	_resolve_throw_phase(result.state_after, intent_by_actor_id, result)
 	var conflict_groups := {}
 	var conflict1_roles: Dictionary[int, String] = {}
-	var pickup_cells_by_unit_id: Dictionary[int, Vector2i] = {}
 
 	for unit in result.state_after.units:
 		if not unit.alive:
@@ -33,12 +32,7 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 			if can_step(result.state_after, unit, intent.target_pos):
 				unit.pos = intent.target_pos
 				result.moved_unit_ids.append(unit.id)
-		var conflict1_role := _get_conflict1_role(unit, intent)
-		if unit.stun_turns == 0 and (
-			intent == null or intent.type == ActionType.MOVE or intent.type == ActionType.STAY
-		):
-			pickup_cells_by_unit_id[unit.id] = unit.pos
-		conflict1_roles[unit.id] = conflict1_role
+		conflict1_roles[unit.id] = _get_conflict1_role(unit, intent)
 
 		var pos_key := _pos_key(unit.pos)
 		if not conflict_groups.has(pos_key):
@@ -51,7 +45,7 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 	)
 	_resolve_conflict_phase_two(conflict2_groups, result)
 	_resolve_death_drop_phase(result.state_after, result)
-	_resolve_auto_pickups(result.state_after, pickup_cells_by_unit_id, result)
+	_resolve_auto_pickups(result.state_after, result)
 	_update_stun_after_turn(result.state_after, result)
 
 	return result
@@ -256,19 +250,20 @@ func _resolve_death_drop_phase(state_after: GameState, result: TurnResult) -> vo
 		unit.coins = 0
 
 
-func _resolve_auto_pickups(
-	state_after: GameState,
-	pickup_cells_by_unit_id: Dictionary[int, Vector2i],
-	result: TurnResult,
-) -> void:
-	if state_after.bags.is_empty() or pickup_cells_by_unit_id.is_empty():
+func _resolve_auto_pickups(state_after: GameState, result: TurnResult) -> void:
+	if state_after.bags.is_empty():
 		return
 
+	var knocked_back_lookup: Dictionary[int, bool] = {}
+	for unit_id in result.knocked_back_unit_ids:
+		knocked_back_lookup[unit_id] = true
+
 	var collectors_by_cell: Dictionary[Vector2i, UnitState] = {}
-	for unit_id in pickup_cells_by_unit_id:
-		var unit := state_after.get_unit_by_id(unit_id)
-		if unit.alive and unit.pos == pickup_cells_by_unit_id[unit_id]:
+	for unit in state_after.units:
+		if _can_collect_this_turn(unit, knocked_back_lookup):
 			collectors_by_cell[unit.pos] = unit
+	if collectors_by_cell.is_empty():
+		return
 
 	var remaining_bags: Array[BagState] = []
 	var vaults: Array[BagState] = []
@@ -290,6 +285,12 @@ func _resolve_auto_pickups(
 		else:
 			remaining_bags.append(vault)
 	state_after.bags = remaining_bags
+
+
+func _can_collect_this_turn(unit: UnitState, knocked_back_lookup: Dictionary[int, bool]) -> bool:
+	# Unified Step-8 rule: surviving units that started un-stunned and took no knockback hit this turn
+	# collect loose coins and attempt exact-balance vaults (including un-hit throwers).
+	return unit.alive and unit.stun_turns <= 0 and not knocked_back_lookup.has(unit.id)
 
 
 func _collect_bag(collector: UnitState, bag: BagState, result: TurnResult) -> void:

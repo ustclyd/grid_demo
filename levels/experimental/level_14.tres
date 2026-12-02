@@ -77,4 +77,4 @@ player_cell = Vector2i(0, 3)
 player_coins = 2
 enemies = Array[ExtResource("2_enemy")]([SubResource("enemy_cc_east"), SubResource("enemy_cc_west"), SubResource("enemy_pursuer"), SubResource("enemy_sentry")])
 bags = Array[ExtResource("6_bag")]([SubResource("vault_e3"), SubResource("vault_d4"), SubResource("vault_b4")])
-optimal_turns = 16
+optimal_turns = 14
