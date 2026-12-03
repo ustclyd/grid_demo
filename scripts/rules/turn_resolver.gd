@@ -130,7 +130,11 @@ func _resolve_throw_knockback_phase(
 	for unit in state_after.units:
 		if not unit.alive:
 			continue
-		unit.pos = destinations.get(unit.id, unit.pos)
+		if destinations.has(unit.id):
+			unit.pos = destinations[unit.id]
+			# Knockback stuns immediately on impact so Step 6 Conflict 2 and Step 8 auto-pickup
+			# both treat knocked-back units as stunned (and un-hit awake occupants always beat them).
+			unit.stun_turns = 1
 		if not affected_cells.has(unit.pos):
 			continue
 		if not occupants_by_destination.has(unit.pos):
@@ -191,6 +195,10 @@ func _resolve_conflict_phase_one(
 
 
 func _resolve_conflict_phase_two(conflict_groups: Dictionary, result: TurnResult) -> void:
+	# Every incoming knocked-back unit was already stunned in Step 5, and Step 4 left at most one
+	# un-hit occupant per cell; standard non-stunned > stunned ordering therefore automatically lets
+	# any un-hit awake occupant (including active STAY) beat knocked-back units, while stun-vs-stun
+	# collisions resolve by coins -> entry_coins -> larger ID.
 	for units_in_cell in conflict_groups.values():
 		if units_in_cell.size() <= 1:
 			if units_in_cell.size() == 1:
@@ -212,17 +220,24 @@ func _resolve_conflict_phase_two(conflict_groups: Dictionary, result: TurnResult
 
 
 func _update_stun_after_turn(state_after: GameState, result: TurnResult) -> void:
-	# Spend the current turn's stun only after both conflicts have resolved.
+	var knocked_back_lookup: Dictionary[int, bool] = {}
+	for unit_id in result.knocked_back_unit_ids:
+		knocked_back_lookup[unit_id] = true
+
+	# Spend pre-turn stun only on units that did not receive a fresh knockback stun this turn.
 	for unit in state_after.units:
-		if unit.stun_turns > 0:
+		if unit.stun_turns > 0 and not knocked_back_lookup.has(unit.id):
 			unit.stun_turns -= 1
 
 	for unit_id in result.knocked_back_unit_ids:
 		var unit := state_after.get_unit_by_id(unit_id)
-		if unit == null or not unit.alive:
+		if unit == null:
 			continue
-		unit.stun_turns = 1
-		result.stun_next_turn_unit_ids.append(unit.id)
+		if unit.alive:
+			unit.stun_turns = 1
+			result.stun_next_turn_unit_ids.append(unit.id)
+		else:
+			unit.stun_turns = 0
 
 
 func _resolve_death_drop_phase(state_after: GameState, result: TurnResult) -> void:
@@ -254,13 +269,9 @@ func _resolve_auto_pickups(state_after: GameState, result: TurnResult) -> void:
 	if state_after.bags.is_empty():
 		return
 
-	var knocked_back_lookup: Dictionary[int, bool] = {}
-	for unit_id in result.knocked_back_unit_ids:
-		knocked_back_lookup[unit_id] = true
-
 	var collectors_by_cell: Dictionary[Vector2i, UnitState] = {}
 	for unit in state_after.units:
-		if _can_collect_this_turn(unit, knocked_back_lookup):
+		if _can_collect_this_turn(unit):
 			collectors_by_cell[unit.pos] = unit
 	if collectors_by_cell.is_empty():
 		return
@@ -287,10 +298,10 @@ func _resolve_auto_pickups(state_after: GameState, result: TurnResult) -> void:
 	state_after.bags = remaining_bags
 
 
-func _can_collect_this_turn(unit: UnitState, knocked_back_lookup: Dictionary[int, bool]) -> bool:
-	# Unified Step-8 rule: surviving units that started un-stunned and took no knockback hit this turn
-	# collect loose coins and attempt exact-balance vaults (including un-hit throwers).
-	return unit.alive and unit.stun_turns <= 0 and not knocked_back_lookup.has(unit.id)
+func _can_collect_this_turn(unit: UnitState) -> bool:
+	# Unified Step-8 rule: any surviving non-stunned unit collects loose coins and attempts
+	# exact-balance vaults. Both pre-turn stun and Step-5 immediate knockback stun set stun_turns > 0.
+	return unit.alive and unit.stun_turns <= 0
 
 
 func _collect_bag(collector: UnitState, bag: BagState, result: TurnResult) -> void:

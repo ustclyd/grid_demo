@@ -98,11 +98,9 @@ func _test_opening_traps() -> bool:
 	var b_d1 := g_d1.get_board_snapshot()
 	if _zero_key_status(b_d1).y >= _zero_key_status(b_d1).x:
 		return false
-	# 2. T01 STAY uses AT knockback to push P into B1 killing Sentry, but P is stunned on T02 and killed by Pursuer!
+	# 2. T01 STAY pushes P($0, immediately stunned) into awake Sentry@B1($1) -> P loses Conflict 2 immediately on T01!
 	var g_stay := PuzzleSession.new()
 	if not g_stay.start_level(LEVEL) or not g_stay.submit_turn(ActionType.STAY):
-		return false
-	if not g_stay.submit_turn(ActionType.STAY):
 		return false
 	return g_stay.get_phase() == PuzzleSession.Phase.LOST
 

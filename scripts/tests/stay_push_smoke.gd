@@ -10,11 +10,11 @@ func _init() -> void:
 		"legacy landing for actions other than active stay": _test_only_active_stay_pushes,
 		"two throws from the same direction push once": _test_same_direction,
 		"mixed directions cancel and block pickup": _test_mixed_directions,
-		"occupied landing triggers conflict two and a drop": _test_occupied_landing,
+		"occupied landing: awake occupant beats immediately stunned knocked-back unit": _test_occupied_landing,
 		"simultaneous hits use the same board in either order": _test_simultaneous_hits,
 		"simultaneous landings on one tile are resolved together": _test_shared_landing,
 		"stun changes conflict one on the following turn": _test_stun_priority_in_conflict_one,
-		"stunned occupant loses in conflict two": _test_stun_priority_in_conflict_two,
+		"conflict two: knocked-back unit beats pre-stunned occupant on coins, loses to awake occupant": _test_stun_priority_in_conflict_two,
 		"stun blocks movement, pick, and throw": _test_stun_blocks_actions,
 		"another hit renews stun and a clear turn ends it": _test_stun_renewal_and_recovery,
 		"smaller id always loses exact ties in both conflicts": _test_smaller_id_always_loses_ties,
@@ -182,14 +182,21 @@ func _test_occupied_landing() -> bool:
 		_action(2, ActionType.STAY),
 		_action(3, ActionType.STAY),
 	])
+	var occupant := result.state_after.get_unit_by_id(3)
+	var knocked := result.state_after.get_unit_by_id(2)
+	# Unit 2 ($1) is stunned immediately upon knockback, so awake occupant 3 ($5) wins Conflict 2
+	# and automatically collects unit 2's $1 drop in Step 8 (5 -> 6).
 	return (
 		result.conflict1_defeated_unit_ids.is_empty()
-		and result.conflict2_defeated_unit_ids == [3]
+		and result.conflict2_survivor_unit_ids == [3]
+		and result.conflict2_defeated_unit_ids == [2]
 		and _has_knockback(result, 2, impact, landing)
-		and result.state_after.get_unit_by_id(2).pos == landing
+		and not knocked.alive and knocked.stun_turns == 0
+		and occupant.alive and occupant.pos == landing and occupant.coins == 6
+		and result.stun_next_turn_unit_ids.is_empty()
 		and result.dropped_bag_records.size() == 1
 		and result.dropped_bag_records[0]["pos"] == landing
-		and result.dropped_bag_records[0]["coins"] == 5
+		and result.dropped_bag_records[0]["coins"] == 1
 	)
 
 
@@ -265,19 +272,47 @@ func _test_stun_priority_in_conflict_one() -> bool:
 func _test_stun_priority_in_conflict_two() -> bool:
 	var impact := Vector2i(1, 2)
 	var landing := Vector2i(2, 2)
-	var stunned_occupant := _unit(3, landing, 1)
-	stunned_occupant.stun_turns = 1
-	var state := _board([_unit(1, Vector2i(0, 2), 5), _unit(2, impact, 5), stunned_occupant])
-	var result := TurnResolver.new().resolve_turn(state, [
+	var resolver := TurnResolver.new()
+
+	# Case A: Knocked-back unit ($1, immediately stunned) vs pre-stunned occupant ($5, stun=1):
+	# Both are stunned in Conflict 2 -> poorer unit 2 ($1) beats richer unit 3 ($5), stays stunned,
+	# and does not pick up the $5 death drop.
+	var stunned_rich := _unit(3, landing, 5)
+	stunned_rich.stun_turns = 1
+	var state_a := _board([_unit(1, Vector2i(0, 2), 5), _unit(2, impact, 1), stunned_rich])
+	var res_a := resolver.resolve_turn(state_a, [
 		_action(1, ActionType.THROW, impact, 2),
 		_action(2, ActionType.STAY),
 		_action(3, ActionType.STAY),
 	])
-	var winner := result.state_after.get_unit_by_id(2)
+	var winner_a := res_a.state_after.get_unit_by_id(2)
+	if not (
+		res_a.conflict1_defeated_unit_ids.is_empty()
+		and res_a.conflict2_survivor_unit_ids == [2]
+		and res_a.conflict2_defeated_unit_ids == [3]
+		and winner_a.alive and winner_a.pos == landing and winner_a.stun_turns == 1 and winner_a.coins == 1
+		and res_a.stun_next_turn_unit_ids == [2]
+	):
+		return false
+
+	# Case B: Knocked-back unit ($5, immediately stunned) vs pre-stunned poorer occupant ($1, stun=1):
+	# Both are stunned in Conflict 2 -> poorer pre-stunned occupant 3 ($1) beats unit 2 ($5) and recovers stun (1->0)
+	# without picking up unit 2's $5 drop on this recovery turn.
+	var stunned_poor := _unit(3, landing, 1)
+	stunned_poor.stun_turns = 1
+	var state_b := _board([_unit(1, Vector2i(0, 2), 5), _unit(2, impact, 5), stunned_poor])
+	var res_b := resolver.resolve_turn(state_b, [
+		_action(1, ActionType.THROW, impact, 2),
+		_action(2, ActionType.STAY),
+		_action(3, ActionType.STAY),
+	])
+	var winner_b := res_b.state_after.get_unit_by_id(3)
 	return (
-		result.conflict1_defeated_unit_ids.is_empty()
-		and result.conflict2_defeated_unit_ids == [3]
-		and winner.alive and winner.pos == landing and winner.stun_turns == 1
+		res_b.conflict1_defeated_unit_ids.is_empty()
+		and res_b.conflict2_survivor_unit_ids == [3]
+		and res_b.conflict2_defeated_unit_ids == [2]
+		and winner_b.alive and winner_b.pos == landing and winner_b.stun_turns == 0 and winner_b.coins == 1
+		and res_b.stun_next_turn_unit_ids.is_empty()
 	)
 
 

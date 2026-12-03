@@ -11,6 +11,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var sync_cases := {
 		"exhaustive step-8 eligibility truth table (3 actions x stun x hit)": _test_step8_truth_table,
+		"conflict-2 immediate knockback stun matrix (awake STAY/MOVE/THROW vs stunned)": _test_conflict2_immediate_stun_matrix,
 		"global coin conservation and safety invariants across 240 fuzz turns": _test_coin_conservation_fuzz,
 		"unit-array and intent-array order invariance": _test_order_invariance,
 		"deep immutability and TurnResult snapshot isolation": _test_immutability_and_isolation,
@@ -36,7 +37,7 @@ func _run() -> void:
 
 	var total := sync_cases.size() + 2
 	if failures == 0:
-		print("turn_resolver_robustness_smoke: PASS (%d cases, 240 fuzz turns, 12-cell Step-8 matrix, scene & UI integrity)" % total)
+		print("turn_resolver_robustness_smoke: PASS (%d cases, 240 fuzz turns, Step-8 & Conflict-2 matrices, scene & UI integrity)" % total)
 	else:
 		print("turn_resolver_robustness_smoke: FAIL (%d of %d cases)" % [failures, total])
 	quit(0 if failures == 0 else 1)
@@ -96,6 +97,65 @@ func _test_step8_truth_table() -> bool:
 					if not _has_bag_id(res.state_after, 10) or not _has_bag_id(res.state_after, 11):
 						return false
 	return true
+
+
+func _test_conflict2_immediate_stun_matrix() -> bool:
+	var resolver := TurnResolver.new()
+	# 1. Knocked-back $0 unit landing on an un-hit awake $5 occupant (STAY, MOVE, or THROW)
+	# MUST lose Conflict 2 because knockback stuns immediately in Step 5!
+	for occ_action: String in [ActionType.STAY, ActionType.MOVE, ActionType.THROW]:
+		var board := GameState.new()
+		board.board_size = Vector2i(5, 3)
+		var shooter := _unit(1, Vector2i(0, 1), 4)
+		var knocked := _unit(2, Vector2i(1, 1), 0)
+		var occ_start := Vector2i(3, 1) if occ_action == ActionType.MOVE else Vector2i(2, 1)
+		var occupant := _unit(3, occ_start, 5)
+		board.units.assign([shooter, knocked, occupant])
+		var occ_intent: ActionIntent
+		match occ_action:
+			ActionType.STAY:
+				occ_intent = _action(3, ActionType.STAY)
+			ActionType.MOVE:
+				occ_intent = _action(3, ActionType.MOVE, Vector2i(2, 1))
+			ActionType.THROW:
+				occ_intent = _action(3, ActionType.THROW, Vector2i(2, 0), 2)
+		var res := resolver.resolve_turn(board, [
+			_action(1, ActionType.THROW, Vector2i(1, 1), 2),
+			_action(2, ActionType.STAY),
+			occ_intent,
+		])
+		var occ_after := res.state_after.get_unit_by_id(3)
+		var kb_after := res.state_after.get_unit_by_id(2)
+		if (
+			res.conflict2_survivor_unit_ids != [3]
+			or res.conflict2_defeated_unit_ids != [2]
+			or not occ_after.alive or kb_after.alive
+			or kb_after.stun_turns != 0 or not res.stun_next_turn_unit_ids.is_empty()
+		):
+			return false
+
+	# 2. Two knocked-back units ($0 vs $2) colliding on an empty cell: both are immediately stunned,
+	# so $0 wins on coins, stays stunned (stun_turns=1), and does NOT pick up the $2 death drop.
+	var clash := GameState.new()
+	clash.board_size = Vector2i(5, 3)
+	clash.units.assign([
+		_unit(1, Vector2i(0, 1), 4), _unit(2, Vector2i(1, 1), 0),
+		_unit(3, Vector2i(4, 1), 4), _unit(4, Vector2i(3, 1), 2),
+	])
+	var clash_res := resolver.resolve_turn(clash, [
+		_action(1, ActionType.THROW, Vector2i(1, 1), 2), _action(2, ActionType.STAY),
+		_action(3, ActionType.THROW, Vector2i(3, 1), 2), _action(4, ActionType.STAY),
+	])
+	var u2 := clash_res.state_after.get_unit_by_id(2)
+	var u4 := clash_res.state_after.get_unit_by_id(4)
+	return (
+		clash_res.conflict2_survivor_unit_ids == [2]
+		and clash_res.conflict2_defeated_unit_ids == [4]
+		and u2.alive and u2.pos == Vector2i(2, 1) and u2.coins == 0 and u2.stun_turns == 1
+		and not u4.alive and u4.stun_turns == 0
+		and clash_res.stun_next_turn_unit_ids == [2]
+		and clash_res.picked_bag_records.is_empty()
+	)
 
 
 func _test_coin_conservation_fuzz() -> bool:
@@ -492,6 +552,8 @@ func _test_kept_and_archived_scenes_integrity() -> bool:
 		"res://archive/early_prototypes/scenes/PuzzleLevel04.tscn",
 		"res://archive/early_prototypes/scenes/PuzzleLevel07.tscn",
 		"res://archive/early_prototypes/scenes/PuzzleLevel08.tscn",
+		"res://archive/legacy_conflict2_rule/scenes/PuzzleLevel16.tscn",
+		"res://archive/legacy_conflict2_rule/scenes/PuzzleLevel17.tscn",
 	]
 	for path in scene_paths:
 		var packed: PackedScene = load(path)
