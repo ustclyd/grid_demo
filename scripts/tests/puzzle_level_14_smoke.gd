@@ -1,7 +1,7 @@
 extends SceneTree
 
-const LEVEL: PuzzleLevelData = preload("res://levels/experimental/level_14.tres")
-const SCENE: PackedScene = preload("res://scenes/experimental/PuzzleLevel14.tscn")
+const LEVEL: PuzzleLevelData = preload("res://levels/level_14.tres")
+const SCENE: PackedScene = preload("res://scenes/PuzzleLevel14.tscn")
 
 # 14-turn BFS optimal under unified Step-8: T03 throw-trim kill + immediate drop pickup, T06 dual-CC mid-air split, T10 E4 overshoot, T14 E2 double kill.
 const OPTIMAL_14 := [
@@ -50,9 +50,9 @@ func _run() -> void:
 	for key in results:
 		if not results[key]:
 			all_pass = false
-			push_error("puzzle_level_14_exp_smoke FAIL: %s" % key)
+			push_error("puzzle_level_14_smoke FAIL: %s" % key)
 	if all_pass:
-		print("puzzle_level_14_exp_smoke: PASS (14t optimal, 27t blind first-solve, throw-kill pickup & mid-air split, opening dead ends, scene UI/undo/restart)")
+		print("puzzle_level_14_smoke: PASS (14t optimal, 27t blind first-solve, throw-kill pickup & mid-air split, opening dead ends, scene UI/undo/restart)")
 	quit(0 if all_pass else 1)
 
 

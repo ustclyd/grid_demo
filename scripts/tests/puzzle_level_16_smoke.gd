@@ -1,7 +1,7 @@
 extends SceneTree
 
-const LEVEL: PuzzleLevelData = preload("res://levels/experimental/level_16.tres")
-const SCENE: PackedScene = preload("res://scenes/experimental/PuzzleLevel16.tscn")
+const LEVEL: PuzzleLevelData = preload("res://levels/level_16.tres")
+const SCENE: PackedScene = preload("res://scenes/PuzzleLevel16.tscn")
 
 # 12-turn strictly unique optimal (5 consecutive forced turns T01-T05; 0T-3T unsolvable):
 # T01 STAY -> T02 T:C2 (Co2 kills Pu5 on C2, then simultaneous double knockback sends Co2->B3 & Co3->C2 over $2!)
@@ -46,9 +46,9 @@ func _run() -> void:
 	for key in results:
 		if not results[key]:
 			all_pass = false
-			push_error("puzzle_level_16_exp_smoke FAIL: %s" % key)
+			push_error("puzzle_level_16_smoke FAIL: %s" % key)
 	if all_pass:
-		print("puzzle_level_16_exp_smoke: PASS (12t unique optimal, 16t blind first-solve 5m16s, T02 double-knockback + T04 wakeup push, immediate-stun traps, scene UI/undo/restart)")
+		print("puzzle_level_16_smoke: PASS (12t unique optimal, 16t blind first-solve 5m16s, T02 double-knockback + T04 wakeup push, immediate-stun traps, scene UI/undo/restart)")
 	quit(0 if all_pass else 1)
 
 

@@ -486,8 +486,9 @@ func _test_session_fork_and_undo_equivalence() -> bool:
 	var level_paths := [
 		"res://levels/level_05.tres",
 		"res://levels/level_09.tres",
-		"res://levels/experimental/level_14.tres",
-		"res://levels/experimental/level_15.tres",
+		"res://levels/level_14.tres",
+		"res://levels/level_15.tres",
+		"res://levels/level_16.tres",
 	]
 	for path in level_paths:
 		var lvl: PuzzleLevelData = load(path)
@@ -544,8 +545,9 @@ func _test_kept_and_archived_scenes_integrity() -> bool:
 		"res://scenes/PuzzleLevel11.tscn",
 		"res://scenes/PuzzleLevel12.tscn",
 		"res://scenes/PuzzleLevel13.tscn",
-		"res://scenes/experimental/PuzzleLevel14.tscn",
-		"res://scenes/experimental/PuzzleLevel15.tscn",
+		"res://scenes/PuzzleLevel14.tscn",
+		"res://scenes/PuzzleLevel15.tscn",
+		"res://scenes/PuzzleLevel16.tscn",
 		"res://archive/early_prototypes/scenes/PuzzleLevel01.tscn",
 		"res://archive/early_prototypes/scenes/PuzzleLevel02.tscn",
 		"res://archive/early_prototypes/scenes/PuzzleLevel03.tscn",

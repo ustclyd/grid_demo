@@ -1,7 +1,7 @@
 extends SceneTree
 
-const LEVEL: PuzzleLevelData = preload("res://levels/experimental/level_15.tres")
-const SCENE: PackedScene = preload("res://scenes/experimental/PuzzleLevel15.tscn")
+const LEVEL: PuzzleLevelData = preload("res://levels/level_15.tres")
+const SCENE: PackedScene = preload("res://scenes/PuzzleLevel15.tscn")
 
 # 14-turn unique BFS optimal (x1): T04/T06 double diagonal intercept at C1, T08 overshoot E1, T10 push AT into CC at E1.
 const OPTIMAL_14 := [
@@ -47,9 +47,9 @@ func _run() -> void:
 	for key in results:
 		if not results[key]:
 			all_pass = false
-			push_error("puzzle_level_15_exp_smoke FAIL: %s" % key)
+			push_error("puzzle_level_15_smoke FAIL: %s" % key)
 	if all_pass:
-		print("puzzle_level_15_exp_smoke: PASS (14t unique optimal, 21t blind first-solve, T04 diagonal intercept, opening traps, scene UI/undo/restart)")
+		print("puzzle_level_15_smoke: PASS (14t unique optimal, 21t blind first-solve, T04 diagonal intercept, opening traps, scene UI/undo/restart)")
 	quit(0 if all_pass else 1)
 
 
