@@ -3,7 +3,7 @@ extends SceneTree
 const LEVEL: PuzzleLevelData = preload("res://levels/experimental/level_17.tres")
 const SCENE: PackedScene = preload("res://scenes/experimental/PuzzleLevel17.tscn")
 
-# 18-turn optimal (x4 optimal routes; 0T-5T strictly unsolvable; 7 consecutive forced turns T01-T07):
+# 18-turn optimal (x16 optimal routes under Scheme B; 0T-5T strictly unsolvable):
 # T01 STAY -> T02 M:B3 (E4 suicides into throwing E2@B2, reloading E2 to $3!) -> T03 M:C3 -> T04 T:C4 (double-stun sync + buried bag)
 # -> T05 M:D4 (sweeps $4@D4) -> T06 T:C4 (pushes STAYing E1 off own bag to B4 while occluding E3!) -> T07 M:C4
 # -> T09-T11 E4-bait pass-through D4 -> T13-T16 displace E2 & pass-through C1 -> T17 T:B2 new-rule Stun-Dunk on B1 -> T18 M:B2 double-kill!
@@ -19,7 +19,7 @@ const OPTIMAL_18 := [
 	[ActionType.THROW, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(1, 1)],
 ]
 
-# 22-turn independent strict first-solve blind route (zero tools, 15m 01s, 113,339 output tokens).
+# 22-turn legacy blind route (still valid under Scheme B).
 const BLIND_22 := [
 	[ActionType.STAY, Vector2i(0, 1)], [ActionType.MOVE, Vector2i(1, 2)],
 	[ActionType.MOVE, Vector2i(2, 2)], [ActionType.THROW, Vector2i(2, 3)],
@@ -34,6 +34,26 @@ const BLIND_22 := [
 	[ActionType.MOVE, Vector2i(3, 2)], [ActionType.STAY, Vector2i(3, 2)],
 ]
 
+# 32-turn Scheme B zero-tool first-solve blind route (13m 04s; exploits T04 pushing pre-stunned E1 onto D4 to occlude E3).
+const BLIND_32_SCHEME_B := [
+	[ActionType.STAY, Vector2i(0, 1)], [ActionType.MOVE, Vector2i(1, 2)],
+	[ActionType.MOVE, Vector2i(1, 3)], [ActionType.THROW, Vector2i(2, 3)],
+	[ActionType.MOVE, Vector2i(2, 3)], [ActionType.THROW, Vector2i(3, 3)],
+	[ActionType.MOVE, Vector2i(3, 3)], [ActionType.MOVE, Vector2i(2, 3)],
+	[ActionType.THROW, Vector2i(0, 3)], [ActionType.THROW, Vector2i(1, 3)],
+	[ActionType.STAY, Vector2i(2, 3)], [ActionType.THROW, Vector2i(1, 3)],
+	[ActionType.MOVE, Vector2i(1, 3)], [ActionType.MOVE, Vector2i(0, 3)],
+	[ActionType.THROW, Vector2i(0, 2)], [ActionType.MOVE, Vector2i(0, 2)],
+	[ActionType.MOVE, Vector2i(0, 1)], [ActionType.THROW, Vector2i(0, 0)],
+	[ActionType.MOVE, Vector2i(1, 0)], [ActionType.THROW, Vector2i(0, 0)],
+	[ActionType.MOVE, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(1, 0)],
+	[ActionType.THROW, Vector2i(0, 0)], [ActionType.THROW, Vector2i(3, 0)],
+	[ActionType.THROW, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(0, 0)],
+	[ActionType.MOVE, Vector2i(0, 1)], [ActionType.THROW, Vector2i(1, 1)],
+	[ActionType.MOVE, Vector2i(1, 1)], [ActionType.STAY, Vector2i(1, 1)],
+	[ActionType.STAY, Vector2i(1, 1)], [ActionType.STAY, Vector2i(1, 1)],
+]
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -44,6 +64,7 @@ func _run() -> void:
 		"valid_data": LEVEL.validation_error().is_empty(),
 		"optimal_18": _verify_route(OPTIMAL_18, 9),
 		"blind_22": _verify_route(BLIND_22, 9),
+		"blind_32_scheme_b": _verify_route(BLIND_32_SCHEME_B, 9),
 		"core_mechanics_reload_push_dunk": _test_core_mechanics(),
 		"dead_end_traps": _test_dead_end_traps(),
 		"scene_replay_undo_restart": await _test_scene(),
@@ -54,7 +75,7 @@ func _run() -> void:
 			all_pass = false
 			push_error("puzzle_level_17_exp_smoke FAIL: %s" % key)
 	if all_pass:
-		print("puzzle_level_17_exp_smoke: PASS (18t x4 optimal, 22t blind first-solve 15m01s, T02 reload + T04/T06 own-bag push + T17 stun-dunk, dead-end traps, scene UI/undo/restart)")
+		print("puzzle_level_17_exp_smoke: PASS (18t x16 optimal, 22t legacy + 32t Scheme B blind 13m04s, T02 reload + T04/T06 own-bag push + T17 stun-dunk, dead-end traps, scene UI/undo/restart)")
 	quit(0 if all_pass else 1)
 
 

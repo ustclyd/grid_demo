@@ -6,8 +6,8 @@ const CASES := [
 		"level": "res://levels/experimental/level_32.tres",
 		"scene": "res://scenes/experimental/PuzzleLevel32.tscn",
 		"target": 9,
-		"opt": "M:D1 T:D2 STAY T:D2 M:D2 T:D3 STAY T:D3 M:D3 M:D2 T:B4 STAY STAY T:C3 M:C3",
-		"blind": "M:D1 T:D2 STAY T:D2 M:D2 T:D3 STAY T:D3 M:D3 M:D4 T:B4 M:D3 M:C2 T:C3 M:C3 T:C4 M:C4",
+		"opt": "M:D1 T:D2 STAY T:D2 M:D2 T:D3 STAY T:D2 M:D2 T:D3 M:D3 M:D2 T:B4 STAY STAY T:C3 M:C3",
+		"blind": "M:D1 T:D2 STAY T:D2 M:D2 T:D3 STAY T:D2 M:D2 T:D3 M:D3 M:C4 T:B4 M:B3 STAY T:B4 M:C4 M:B4 M:C4 T:C3 M:C3 T:C2 M:C2 T:C1 M:C1",
 	},
 	{
 		"num": 33,
@@ -22,8 +22,8 @@ const CASES := [
 		"level": "res://levels/experimental/level_34.tres",
 		"scene": "res://scenes/experimental/PuzzleLevel34.tscn",
 		"target": 10,
-		"opt": "M:D4 M:C4 STAY T:D3 T:C2 M:D3 T:C2 M:C2 M:D1 T:C1 T:B1 M:C2 T:B1 M:B1 M:C1 STAY T:D2 M:D2",
-		"blind": "M:D4 M:C4 STAY T:D3 T:C2 M:D3 T:C2 M:C2 M:B2 T:B4 T:C2 M:C2 T:D2 M:D2 T:B4 M:C3 T:B4 M:B4 M:B3 M:B2 STAY T:A1 T:C1 M:C1 M:C2 STAY",
+		"opt": "M:D4 M:C3 M:D3 T:C3 STAY T:C3 T:C2 M:C3 T:C2 T:B2 T:B2 M:C2 T:B2 M:B2 T:A1 STAY T:C1 M:C1 T:D2 M:D2",
+		"blind": "M:D4 M:C3 M:D3 T:C3 STAY T:C3 T:C2 M:C3 T:C2 T:A3 T:C2 M:C2 M:B2 T:A3 M:A3 STAY T:A1 M:A2 T:A1 M:B1 M:A1 M:B2 T:C1 M:C1 T:D2 M:D2",
 	},
 ]
 

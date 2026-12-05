@@ -40,9 +40,7 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 		conflict_groups[pos_key].append(unit)
 
 	_resolve_conflict_phase_one(conflict_groups, intent_by_actor_id, conflict1_roles, result)
-	var conflict2_groups := _resolve_throw_knockback_phase(
-		result.state_after, result, intent_by_actor_id, conflict1_roles
-	)
+	var conflict2_groups := _resolve_throw_knockback_phase(result.state_after, result)
 	_resolve_conflict_phase_two(conflict2_groups, result)
 	_resolve_death_drop_phase(result.state_after, result)
 	_resolve_auto_pickups(result.state_after, result)
@@ -54,7 +52,8 @@ func resolve_turn(state: GameState, intents: Array[ActionIntent]) -> TurnResult:
 func _build_intent_lookup(intents: Array[ActionIntent]) -> Dictionary:
 	var lookup := {}
 	for intent in intents:
-		lookup[intent.actor_id] = intent
+		if intent != null:
+			lookup[intent.actor_id] = intent
 	return lookup
 
 
@@ -69,6 +68,7 @@ func _resolve_throw_phase(state_after: GameState, intent_by_actor_id: Dictionary
 
 		var throw_amount := intent.throw_amount
 		if not _is_valid_throw_action(state_after, unit, intent):
+			intent_by_actor_id.erase(unit.id)
 			continue
 
 		unit.coins -= throw_amount
@@ -89,12 +89,7 @@ func _resolve_throw_phase(state_after: GameState, intent_by_actor_id: Dictionary
 		})
 
 
-func _resolve_throw_knockback_phase(
-	state_after: GameState,
-	result: TurnResult,
-	intent_by_actor_id: Dictionary,
-	conflict1_roles: Dictionary[int, String],
-) -> Dictionary:
+func _resolve_throw_knockback_phase(state_after: GameState, result: TurnResult) -> Dictionary:
 	var directions_by_target: Dictionary[Vector2i, Vector2i] = {}
 	for throw_record in result.thrown_bag_records:
 		var target: Vector2i = throw_record["to"]
@@ -112,9 +107,7 @@ func _resolve_throw_knockback_phase(
 		if survivor == null:
 			continue
 
-		var destination := _get_knockback_destination(
-			survivor, directions_by_target[target], state_after, intent_by_actor_id, conflict1_roles,
-		)
+		var destination := _get_knockback_destination(survivor, directions_by_target[target], state_after)
 		destinations[survivor.id] = destination
 		result.knocked_back_unit_ids.append(survivor.id)
 		result.knocked_back_records.append({
@@ -150,19 +143,8 @@ func _resolve_throw_knockback_phase(
 	return conflict2_groups
 
 
-func _get_knockback_destination(
-	unit: UnitState,
-	direction: Vector2i,
-	board: GameState,
-	intent_by_actor_id: Dictionary,
-	conflict1_roles: Dictionary[int, String],
-) -> Vector2i:
-	if unit.stun_turns > 0:
-		return unit.pos
-	var intent: ActionIntent = intent_by_actor_id.get(unit.id)
-	if intent == null or intent.type != ActionType.STAY:
-		return unit.prev_pos
-	if _get_unit_conflict1_role(unit, intent_by_actor_id, conflict1_roles) != CONFLICT1_ROLE_STAY_PRIORITY:
+func _get_knockback_destination(unit: UnitState, direction: Vector2i, board: GameState) -> Vector2i:
+	if unit.pos != unit.prev_pos:
 		return unit.prev_pos
 
 	var pushed_pos := unit.pos + direction

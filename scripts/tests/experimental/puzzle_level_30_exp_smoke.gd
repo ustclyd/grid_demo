@@ -14,18 +14,17 @@ const OPTIMAL_12 := [
 	[ActionType.MOVE, Vector2i(1, 2)], [ActionType.STAY, Vector2i(1, 2)],
 ]
 
-# 17-turn independent zero-tool blind first-solve (07m 16s, Tier A benchmark):
-# T01 T:B2 stuns FixedThrower over $1@B2 -> T03 awake thrower auto-reloads $1 -> fires 3rd shot on T04 pinning Watcher!
-const BLIND_17 := [
-	[ActionType.THROW, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(3, 1)],
-	[ActionType.MOVE, Vector2i(3, 2)], [ActionType.MOVE, Vector2i(2, 2)],
-	[ActionType.STAY, Vector2i(2, 2)], [ActionType.THROW, Vector2i(0, 2)],
-	[ActionType.MOVE, Vector2i(1, 2)], [ActionType.MOVE, Vector2i(2, 3)],
-	[ActionType.MOVE, Vector2i(3, 2)], [ActionType.STAY, Vector2i(3, 2)],
-	[ActionType.MOVE, Vector2i(2, 1)], [ActionType.THROW, Vector2i(1, 1)],
+# 15-turn Scheme B independent zero-tool blind first-solve (03m 45s):
+# T01-T03 pull Pursuer to open D3 -> T04 T:A3 kills Pursuer ($1<$2) & pins Watcher -> T05 T:A3 renews wall-clamped Watcher to phase-align Patroller!
+const BLIND_15 := [
+	[ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(3, 2)],
+	[ActionType.MOVE, Vector2i(2, 2)], [ActionType.THROW, Vector2i(0, 2)],
+	[ActionType.THROW, Vector2i(0, 2)], [ActionType.MOVE, Vector2i(1, 3)],
+	[ActionType.MOVE, Vector2i(2, 3)], [ActionType.MOVE, Vector2i(2, 2)],
+	[ActionType.STAY, Vector2i(2, 2)], [ActionType.THROW, Vector2i(1, 1)],
 	[ActionType.MOVE, Vector2i(1, 1)], [ActionType.STAY, Vector2i(1, 1)],
-	[ActionType.MOVE, Vector2i(0, 2)], [ActionType.MOVE, Vector2i(1, 3)],
-	[ActionType.STAY, Vector2i(1, 3)],
+	[ActionType.MOVE, Vector2i(0, 2)], [ActionType.MOVE, Vector2i(1, 2)],
+	[ActionType.STAY, Vector2i(1, 2)],
 ]
 
 
@@ -37,8 +36,8 @@ func _run() -> void:
 	var results := {
 		"valid_data": LEVEL.validation_error().is_empty(),
 		"optimal_12": _verify_route(OPTIMAL_12, 9),
-		"blind_17": _verify_route(BLIND_17, 9),
-		"core_mechanics_fixed_disp_and_reload": _test_core_mechanics(),
+		"blind_15": _verify_route(BLIND_15, 9),
+		"core_mechanics_fixed_disp_and_pin": _test_core_mechanics(),
 		"scene_replay_undo_restart": await _test_scene(),
 	}
 	var all_pass := true
@@ -47,7 +46,7 @@ func _run() -> void:
 			all_pass = false
 			push_error("puzzle_level_30_exp_smoke FAIL: %s" % key)
 	if all_pass:
-		print("puzzle_level_30_exp_smoke: PASS (12t x6 optimal, 17t blind 07m16s, FixedDisp + double-kill & T03 reload timer, scene UI/undo/restart)")
+		print("puzzle_level_30_exp_smoke: PASS (12t x6 optimal, 15t Scheme B blind 03m45s, FixedDisp + double-kill & T04-T05 wall-pin phase sync, scene UI/undo/restart)")
 	quit(0 if all_pass else 1)
 
 
@@ -86,16 +85,20 @@ func _test_core_mechanics() -> bool:
 	if g1.get_board_snapshot().get_unit_by_id(3).alive:
 		return false
 
-	# 2. Blind route T01 T:B2 -> T03 awake FixedThrower fires A3 AND auto-reloads $1@B2 back to $2 for a 3rd shot on T04!
+	# 2. Blind route T04 T:A3 kills Pursuer ($1<$2) & pins Watcher; T05 T:A3 renews wall-clamped Watcher stun ($0, stun=1).
 	var g2 := PuzzleSession.new()
 	if not g2.start_level(LEVEL):
 		return false
-	for idx in 3:
-		if not g2.submit_turn(BLIND_17[idx][0], BLIND_17[idx][1]):
+	for idx in 5:
+		if not g2.submit_turn(BLIND_15[idx][0], BLIND_15[idx][1]):
 			return false
-	var fi3 := g2.get_board_snapshot().get_unit_by_id(3)
-	var wa3 := g2.get_board_snapshot().get_unit_by_id(2)
-	return fi3.alive and fi3.pos == Vector2i(1, 1) and fi3.coins == 2 and wa3.alive and wa3.coins == 0 and wa3.stun_turns == 1
+	var p5 := g2.get_board_snapshot().get_unit_by_id(PuzzleLevelData.PLAYER_ID)
+	var wa5 := g2.get_board_snapshot().get_unit_by_id(2)
+	var pu5 := g2.get_board_snapshot().get_unit_by_id(4)
+	return (
+		p5.alive and p5.coins == 2 and not pu5.alive
+		and wa5.alive and wa5.pos == Vector2i(0, 2) and wa5.coins == 0 and wa5.stun_turns == 1
+	)
 
 
 func _test_scene() -> bool:

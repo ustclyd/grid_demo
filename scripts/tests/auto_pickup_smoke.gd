@@ -12,7 +12,8 @@ func _init() -> void:
 		"un-hit thrower collects own cell bag while hit wall stayer does not": _test_throw_and_wall_hit,
 		"un-hit thrower collects conflict-one death drop immediately": _test_thrower_collects_death_drop,
 		"un-hit thrower opens exact vault after collecting loose coins": _test_thrower_opens_exact_vault,
-		"hit thrower collects neither loose coins nor vault": _test_hit_thrower_blocked,
+		"hit thrower recoils (interior and wall edge) without collecting coins or opening vault": _test_hit_thrower_blocked,
+		"pushed pre-stunned unit collects neither landing bag nor landing vault": _test_pushed_stunned_unit_blocked_on_landing,
 		"wall-clamped stayer hit on vault neither collects bag nor opens vault": _test_wall_hit_on_vault_blocked,
 		"second conflict finishes before the survivor takes the loot": _test_second_conflict_before_pickup,
 		"implicit wait and a rejected move can collect": _test_wait_fallbacks,
@@ -171,23 +172,64 @@ func _test_thrower_opens_exact_vault() -> bool:
 
 
 func _test_hit_thrower_blocked() -> bool:
+	var resolver := TurnResolver.new()
+	# 1. Interior mutual throw: u1 pushed (1,2)->(0,2), u2 pushed (2,2)->(3,2); neither collects impact or landing bags/vaults.
 	var a := Vector2i(1, 2)
 	var b := Vector2i(2, 2)
 	var state := _board(
 		[_unit(1, a, 4), _unit(2, b, 4)],
-		[_bag(1, a, 3), _vault(2, a, 2, 5)],
+		[_bag(1, a, 3), _vault(2, Vector2i(0, 2), 2, 5), _bag(3, Vector2i(3, 2), 1)],
 	)
-	var turn := TurnResolver.new().resolve_turn(state, [
+	var turn := resolver.resolve_turn(state, [
 		_action(1, ActionType.THROW, b, 2),
 		_action(2, ActionType.THROW, a, 2),
 	])
 	var u1 := turn.state_after.get_unit_by_id(1)
 	var u2 := turn.state_after.get_unit_by_id(2)
-	# Both throwers hit each other -> both stunned, neither collects loose coins or opens vault.
-	return (
-		u1.coins == 2 and u1.stun_turns == 1 and u2.coins == 2 and u2.stun_turns == 1
+	if not (
+		u1.pos == Vector2i(0, 2) and u1.coins == 2 and u1.stun_turns == 1
+		and u2.pos == Vector2i(3, 2) and u2.coins == 2 and u2.stun_turns == 1
 		and turn.picked_bag_records.is_empty()
-		and turn.state_after.bags.size() == 4
+		and turn.state_after.bags.size() == 5
+	):
+		return false
+
+	# 2. Wall-edge hit thrower stays on (0,2) over loose $1 + exact vault 库3->+5, yet still collects neither.
+	var edge := Vector2i(0, 2)
+	var edge_state := _board(
+		[_unit(1, edge, 4), _unit(2, Vector2i(1, 2), 4)],
+		[_bag(1, edge, 1), _vault(2, edge, 3, 5)],
+	)
+	var edge_turn := resolver.resolve_turn(edge_state, [
+		_action(1, ActionType.THROW, Vector2i(0, 1), 2),
+		_action(2, ActionType.THROW, edge, 2),
+	])
+	var e1 := edge_turn.state_after.get_unit_by_id(1)
+	return (
+		e1.pos == edge and e1.coins == 2 and e1.stun_turns == 1
+		and edge_turn.picked_bag_records.is_empty()
+		and edge_turn.state_after.bags.size() == 4
+	)
+
+
+func _test_pushed_stunned_unit_blocked_on_landing() -> bool:
+	var impact := Vector2i(1, 2)
+	var landing := Vector2i(2, 2)
+	var stunned := _unit(2, impact, 1)
+	stunned.stun_turns = 1
+	var state := _board(
+		[_unit(1, Vector2i(0, 2), 4), stunned],
+		[_bag(1, landing, 1), _vault(2, landing, 1, 4)],
+	)
+	var turn := TurnResolver.new().resolve_turn(state, [
+		_action(1, ActionType.THROW, impact, 2),
+		_action(2, ActionType.STAY),
+	])
+	var u2 := turn.state_after.get_unit_by_id(2)
+	return (
+		u2.pos == landing and u2.coins == 1 and u2.stun_turns == 1
+		and turn.picked_bag_records.is_empty()
+		and turn.state_after.bags.size() == 3
 	)
 
 

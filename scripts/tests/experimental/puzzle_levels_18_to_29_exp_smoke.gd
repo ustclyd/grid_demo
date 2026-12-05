@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Batch smoke test for all 12 iterative playtest levels (18-29) from the Level 17 campaign.
+# Batch smoke test for all 11 iterative playtest levels (18-27, 29; 28 removed under Scheme B) from the Level 17 campaign.
 # Verifies for every level: validation_error(), optimal route win, blind route win (when recorded),
 # and live scene instantiation + first-turn UI submit / undo / restart.
 
@@ -67,7 +67,7 @@ const CASES := [
 		"scene_path": "res://scenes/experimental/PuzzleLevel25.tscn",
 		"target_coins": 8,
 		"optimal_route": [[ActionType.MOVE, Vector2i(1, 2)], [ActionType.MOVE, Vector2i(2, 2)], [ActionType.THROW, Vector2i(1, 1)], [ActionType.THROW, Vector2i(1, 1)], [ActionType.THROW, Vector2i(4, 0)], [ActionType.MOVE, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(3, 1)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.STAY, Vector2i(-1, -1)]],
-		"blind_route": [[ActionType.THROW, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(0, 0)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.MOVE, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(3, 2)], [ActionType.MOVE, Vector2i(4, 2)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.MOVE, Vector2i(3, 1)], [ActionType.MOVE, Vector2i(3, 0)], [ActionType.THROW, Vector2i(2, 0)], [ActionType.THROW, Vector2i(4, 0)], [ActionType.MOVE, Vector2i(2, 0)], [ActionType.MOVE, Vector2i(3, 1)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.STAY, Vector2i(-1, -1)]],
+		"blind_route": [[ActionType.STAY, Vector2i(-1, -1)], [ActionType.MOVE, Vector2i(0, 3)], [ActionType.THROW, Vector2i(0, 1)], [ActionType.MOVE, Vector2i(1, 2)], [ActionType.THROW, Vector2i(0, 1)], [ActionType.MOVE, Vector2i(0, 1)], [ActionType.MOVE, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(1, 0)], [ActionType.MOVE, Vector2i(2, 0)], [ActionType.MOVE, Vector2i(3, 0)], [ActionType.THROW, Vector2i(2, 0)], [ActionType.THROW, Vector2i(4, 0)], [ActionType.MOVE, Vector2i(2, 0)], [ActionType.THROW, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(1, 1)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.MOVE, Vector2i(1, 2)], [ActionType.MOVE, Vector2i(1, 3)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.MOVE, Vector2i(2, 2)], [ActionType.MOVE, Vector2i(3, 2)], [ActionType.STAY, Vector2i(-1, -1)]],
 	},
 	{
 		"num": 26,
@@ -84,14 +84,6 @@ const CASES := [
 		"target_coins": 8,
 		"optimal_route": [[ActionType.MOVE, Vector2i(2, 2)], [ActionType.MOVE, Vector2i(3, 3)], [ActionType.MOVE, Vector2i(3, 2)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.THROW, Vector2i(1, 0)], [ActionType.MOVE, Vector2i(2, 1)], [ActionType.THROW, Vector2i(1, 0)], [ActionType.MOVE, Vector2i(1, 0)], [ActionType.MOVE, Vector2i(0, 1)], [ActionType.THROW, Vector2i(0, 3)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.MOVE, Vector2i(1, 2)], [ActionType.THROW, Vector2i(2, 3)], [ActionType.MOVE, Vector2i(2, 3)]],
 		"blind_route": [[ActionType.MOVE, Vector2i(2, 2)], [ActionType.MOVE, Vector2i(3, 3)], [ActionType.MOVE, Vector2i(3, 2)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.THROW, Vector2i(1, 0)], [ActionType.MOVE, Vector2i(2, 1)], [ActionType.THROW, Vector2i(1, 0)], [ActionType.MOVE, Vector2i(1, 0)], [ActionType.MOVE, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(1, 2)], [ActionType.THROW, Vector2i(0, 3)], [ActionType.MOVE, Vector2i(0, 3)], [ActionType.MOVE, Vector2i(1, 2)], [ActionType.MOVE, Vector2i(1, 1)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.MOVE, Vector2i(2, 2)], [ActionType.THROW, Vector2i(2, 3)], [ActionType.MOVE, Vector2i(2, 3)]],
-	},
-	{
-		"num": 28,
-		"level_path": "res://levels/experimental/level_28.tres",
-		"scene_path": "res://scenes/experimental/PuzzleLevel28.tscn",
-		"target_coins": 9,
-		"optimal_route": [[ActionType.MOVE, Vector2i(2, 3)], [ActionType.THROW, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(2, 2)], [ActionType.THROW, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(1, 0)], [ActionType.THROW, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(1, 0)], [ActionType.THROW, Vector2i(0, 0)], [ActionType.THROW, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(1, 1)], [ActionType.MOVE, Vector2i(2, 2)], [ActionType.THROW, Vector2i(3, 3)], [ActionType.THROW, Vector2i(3, 3)], [ActionType.MOVE, Vector2i(3, 3)]],
-		"blind_route": [[ActionType.MOVE, Vector2i(2, 3)], [ActionType.THROW, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(2, 2)], [ActionType.THROW, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(1, 1)], [ActionType.THROW, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(1, 0)], [ActionType.THROW, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(0, 0)], [ActionType.MOVE, Vector2i(0, 1)], [ActionType.MOVE, Vector2i(0, 2)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.MOVE, Vector2i(1, 3)], [ActionType.MOVE, Vector2i(2, 3)], [ActionType.STAY, Vector2i(-1, -1)], [ActionType.THROW, Vector2i(3, 3)], [ActionType.MOVE, Vector2i(3, 3)], [ActionType.MOVE, Vector2i(2, 2)], [ActionType.STAY, Vector2i(-1, -1)]],
 	},
 	{
 		"num": 29,

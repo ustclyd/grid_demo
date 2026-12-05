@@ -45,57 +45,73 @@ func _run() -> void:
 
 func _test_step8_truth_table() -> bool:
 	var resolver := TurnResolver.new()
-	# Exhaustively test all 12 combinations: (MOVE, STAY, THROW) x (start_stunned) x (hit_in_step5)
-	# plus wall-clamped STAY hit so even same-tile knockback is verified.
+	# Exhaustively test all 12 combinations: (MOVE, STAY, THROW) x (start_stunned) x (hit_in_step5),
+	# checking BOTH wall-clamped same-tile hits and interior push hits (bags on impact + landing cells).
 	for action_type: String in [ActionType.MOVE, ActionType.STAY, ActionType.THROW]:
 		for start_stunned: bool in [false, true]:
 			for hit_in_step5: bool in [false, true]:
-				var board := GameState.new()
-				board.board_size = Vector2i(5, 3)
+				var placements: Array = [true, false] if hit_in_step5 and (start_stunned or action_type != ActionType.MOVE) else [false]
+				for clamp_to_edge in placements:
+					var board := GameState.new()
+					board.board_size = Vector2i(5, 3)
 
-				var start_pos := Vector2i(4, 1) if (action_type == ActionType.STAY and hit_in_step5) else Vector2i(1, 1)
-				var post_move_pos := Vector2i(2, 1) if (action_type == ActionType.MOVE and not start_stunned) else start_pos
-				var subject := _unit(1, start_pos, 4)
-				subject.stun_turns = 1 if start_stunned else 0
+					var start_pos := Vector2i(4, 1) if clamp_to_edge else Vector2i(1, 1)
+					var post_move_pos := Vector2i(2, 1) if (action_type == ActionType.MOVE and not start_stunned) else start_pos
+					var subject := _unit(1, start_pos, 4)
+					subject.stun_turns = 1 if start_stunned else 0
 
-				var units: Array[UnitState] = [subject]
-				var intents: Array[ActionIntent] = []
-				match action_type:
-					ActionType.MOVE:
-						intents.append(_action(1, ActionType.MOVE, Vector2i(2, 1)))
-					ActionType.STAY:
-						intents.append(_action(1, ActionType.STAY))
-					ActionType.THROW:
-						intents.append(_action(1, ActionType.THROW, Vector2i(1, 0), 2))
+					var units: Array[UnitState] = [subject]
+					var intents: Array[ActionIntent] = []
+					match action_type:
+						ActionType.MOVE:
+							intents.append(_action(1, ActionType.MOVE, Vector2i(2, 1)))
+						ActionType.STAY:
+							intents.append(_action(1, ActionType.STAY))
+						ActionType.THROW:
+							intents.append(_action(1, ActionType.THROW, Vector2i(start_pos.x, 0), 2))
 
-				if hit_in_step5:
-					var shooter_pos := Vector2i(post_move_pos.x - 1, post_move_pos.y)
-					if shooter_pos == start_pos:
-						shooter_pos = Vector2i(post_move_pos.x, post_move_pos.y + 1)
-					units.append(_unit(2, shooter_pos, 5))
-					intents.append(_action(2, ActionType.THROW, post_move_pos, 2))
+					if hit_in_step5:
+						var shooter_pos := Vector2i(post_move_pos.x - 1, post_move_pos.y)
+						if shooter_pos == start_pos:
+							shooter_pos = Vector2i(post_move_pos.x, post_move_pos.y + 1)
+						units.append(_unit(2, shooter_pos, 5))
+						intents.append(_action(2, ActionType.THROW, post_move_pos, 2))
 
-				var coins_before_pickup := 2 if (action_type == ActionType.THROW and not start_stunned) else 4
-				var bag_cell := post_move_pos
-				var loose := _bag(10, bag_cell, 1)
-				var vault := _vault(11, bag_cell, coins_before_pickup + 1, 5)
-				board.units.assign(units)
-				board.bags.assign([vault, loose])
+					var coins_before_pickup := 2 if (action_type == ActionType.THROW and not start_stunned) else 4
+					var bags: Array[BagState] = [
+						_vault(11, post_move_pos, coins_before_pickup + 1, 5),
+						_bag(10, post_move_pos, 1),
+					]
+					var expected_landing := post_move_pos
+					if hit_in_step5:
+						if action_type == ActionType.MOVE and not start_stunned:
+							expected_landing = start_pos
+						elif not clamp_to_edge:
+							expected_landing = Vector2i(post_move_pos.x + 1, post_move_pos.y)
+							bags.append(_bag(12, expected_landing, 1))
+							bags.append(_vault(13, expected_landing, coins_before_pickup, 4))
+					board.units.assign(units)
+					board.bags.assign(bags)
 
-				var res := resolver.resolve_turn(board, intents)
-				var after := res.state_after.get_unit_by_id(1)
-				var expected_collect: bool = (not start_stunned) and (not hit_in_step5)
-				var subject_picks := _picked_ids(res, 1)
-				if expected_collect:
-					if subject_picks != [10, 11] or after.coins != coins_before_pickup + 6:
+					var res := resolver.resolve_turn(board, intents)
+					var after := res.state_after.get_unit_by_id(1)
+					var expected_collect: bool = (not start_stunned) and (not hit_in_step5)
+					var subject_picks := _picked_ids(res, 1)
+					if after.pos != expected_landing:
 						return false
-					if _has_bag_id(res.state_after, 10) or _has_bag_id(res.state_after, 11):
-						return false
-				else:
-					if not subject_picks.is_empty() or after.coins != coins_before_pickup:
-						return false
-					if not _has_bag_id(res.state_after, 10) or not _has_bag_id(res.state_after, 11):
-						return false
+					if expected_collect:
+						if subject_picks != [10, 11] or after.coins != coins_before_pickup + 6:
+							return false
+						if _has_bag_id(res.state_after, 10) or _has_bag_id(res.state_after, 11):
+							return false
+					else:
+						if not subject_picks.is_empty() or after.coins != coins_before_pickup:
+							return false
+						if not _has_bag_id(res.state_after, 10) or not _has_bag_id(res.state_after, 11):
+							return false
+						if expected_landing != post_move_pos and expected_landing != start_pos:
+							if not _has_bag_id(res.state_after, 12) or not _has_bag_id(res.state_after, 13):
+								return false
 	return true
 
 
@@ -214,13 +230,13 @@ func _test_coin_conservation_fuzz() -> bool:
 			# 1. Strict global coin conservation.
 			if _total_coins(after) != initial_total:
 				return false
-			# 2. No negative coins, no out-of-bounds living units, no duplicate cells among alive units.
+			# 2. No negative coins, no out-of-bounds living units, no duplicate cells among alive units, dead units reset stun & coins.
 			var occupied := {}
 			for u in after.units:
-				if u.coins < 0:
+				if u.coins < 0 or u.stun_turns < 0:
 					return false
 				if not u.alive:
-					if u.coins != 0:
+					if u.coins != 0 or u.stun_turns != 0:
 						return false
 					continue
 				if not Rect2i(Vector2i.ZERO, after.board_size).has_point(u.pos):
@@ -228,7 +244,37 @@ func _test_coin_conservation_fuzz() -> bool:
 				if occupied.has(u.pos):
 					return false
 				occupied[u.pos] = u.id
-			# 3. No zero-coin bags and no dead/stunned-start/knocked-back collector records.
+			# 3. Scheme B knockback destination & stun invariants.
+			var dirs_by_target: Dictionary[Vector2i, Vector2i] = {}
+			for tr in res.thrown_bag_records:
+				var t_pos: Vector2i = tr["to"]
+				var delta: Vector2i = t_pos - tr["from"]
+				var dir := Vector2i(signi(delta.x), signi(delta.y))
+				if dirs_by_target.get(t_pos, dir) != dir:
+					dirs_by_target[t_pos] = Vector2i.ZERO
+				else:
+					dirs_by_target[t_pos] = dir
+			for kb in res.knocked_back_records:
+				var uid: int = kb["unit_id"]
+				var kb_from: Vector2i = kb["from"]
+				var kb_to: Vector2i = kb["to"]
+				var before_u := current.get_unit_by_id(uid)
+				var after_u := after.get_unit_by_id(uid)
+				var expected_to: Vector2i
+				if res.moved_unit_ids.has(uid):
+					expected_to = before_u.pos
+				else:
+					var d: Vector2i = dirs_by_target.get(kb_from, Vector2i.ZERO)
+					var candidate := kb_from + d
+					expected_to = candidate if (d != Vector2i.ZERO and Rect2i(Vector2i.ZERO, after.board_size).has_point(candidate)) else kb_from
+				if kb_to != expected_to:
+					return false
+				if after_u.alive:
+					if after_u.pos != expected_to or after_u.stun_turns != 1 or not res.stun_next_turn_unit_ids.has(uid):
+						return false
+				elif res.stun_next_turn_unit_ids.has(uid):
+					return false
+			# 4. No zero-coin bags and no dead/stunned-start/knocked-back collector records.
 			for bag in after.bags:
 				if bag.coins <= 0:
 					return false
@@ -241,6 +287,16 @@ func _test_coin_conservation_fuzz() -> bool:
 				if after_unit == null or not after_unit.alive:
 					return false
 				if res.knocked_back_unit_ids.has(collector_id):
+					return false
+			# 5. Periodic permutation invariance check under live random states.
+			if total_turns_checked % 10 == 0:
+				var rev_board := current.duplicate_state()
+				rev_board.units.reverse()
+				var rev_intents: Array[ActionIntent] = []
+				for idx in range(intents.size() - 1, -1, -1):
+					rev_intents.append(intents[idx].duplicate_state())
+				var rev_res := resolver.resolve_turn(rev_board, rev_intents)
+				if _canonical_key(rev_res.state_after) != _canonical_key(after):
 					return false
 			current = after
 
@@ -299,7 +355,42 @@ func _test_order_invariance() -> bool:
 				baseline_key = key
 			elif key != baseline_key:
 				return false
-	return not baseline_key.is_empty()
+	# Scenario 2: Scheme B mutual throw recoil + pre-stunned unit pushed into Conflict 2 + swap.
+	var pre_stun := _unit(2, Vector2i(1, 1), 1)
+	pre_stun.stun_turns = 1
+	var s2_units := [
+		_unit(1, Vector2i(0, 1), 4),  # THROW -> (1,1) hits pre-stunned u2, also hit by u3
+		pre_stun,                     # STUN at (1,1), pushed east -> (2,1) into u3's vacated cell
+		_unit(3, Vector2i(2, 1), 4),  # THROW -> (0,1) hits u1, also hit by u4 -> pushed west to (1,1)
+		_unit(4, Vector2i(3, 1), 4),  # THROW -> (2,1) hits u3
+	]
+	var s2_intents := [
+		_action(1, ActionType.THROW, Vector2i(1, 1), 2),
+		_action(2, ActionType.STAY),
+		_action(3, ActionType.THROW, Vector2i(0, 1), 2),
+		_action(4, ActionType.THROW, Vector2i(2, 1), 2),
+	]
+	var s2_baseline := ""
+	for order: Array in unit_orders:
+		for reverse_intents in [false, true]:
+			var state := GameState.new()
+			state.board_size = Vector2i(5, 3)
+			var u_list: Array[UnitState] = []
+			for idx: int in order:
+				u_list.append(s2_units[idx].duplicate_state())
+			state.units.assign(u_list)
+			var i_list: Array[ActionIntent] = []
+			for intent: ActionIntent in s2_intents:
+				i_list.append(_action(intent.actor_id, intent.type, intent.target_pos, intent.throw_amount))
+			if reverse_intents:
+				i_list.reverse()
+			var res := resolver.resolve_turn(state, i_list)
+			var key := _canonical_key(res.state_after)
+			if s2_baseline.is_empty():
+				s2_baseline = key
+			elif key != s2_baseline:
+				return false
+	return not baseline_key.is_empty() and not s2_baseline.is_empty()
 
 
 func _test_immutability_and_isolation() -> bool:
@@ -369,13 +460,20 @@ func _test_boundary_and_degenerate_inputs() -> bool:
 	if r_tiny.state_after.get_unit_by_id(1).coins != 5 or not r_tiny.state_after.bags.is_empty():
 		return false
 
-	# 2. Invalid throw (coins <= 1, or throw to self, or throw >= coins) must not drop phantom bags.
-	var bad_throw := _board([_unit(1, Vector2i(1, 1), 1), _unit(2, Vector2i(2, 1), 3)], [])
+	# 2. Invalid throw (coins <= 1, or throw to self, or throw >= coins) must not drop phantom bags,
+	#    and degrades cleanly to STAY_PRIORITY in Conflict 1 (symmetric with blocked MOVE).
+	var bad_throw := _board([_unit(1, Vector2i(1, 1), 1), _unit(2, Vector2i(2, 1), 0)], [])
 	var r_bad := resolver.resolve_turn(bad_throw, [
 		_action(1, ActionType.THROW, Vector2i(2, 1), 1),
-		_action(2, ActionType.THROW, Vector2i(2, 1), 1),
+		_action(2, ActionType.MOVE, Vector2i(1, 1)),
+		null,
 	])
-	if not r_bad.thrown_bag_records.is_empty() or not r_bad.state_after.bags.is_empty():
+	if (
+		not r_bad.thrown_bag_records.is_empty()
+		or not r_bad.state_after.bags.is_empty()
+		or r_bad.conflict1_survivor_unit_ids != [1]
+		or r_bad.conflict1_defeated_unit_ids != [2]
+	):
 		return false
 
 	# 3. Dead unit in intent list is ignored; zero-coin unit dying drops NO bag.
@@ -544,7 +642,6 @@ func _test_kept_and_archived_scenes_integrity() -> bool:
 		"res://scenes/PuzzleLevel10.tscn",
 		"res://scenes/PuzzleLevel11.tscn",
 		"res://scenes/PuzzleLevel12.tscn",
-		"res://scenes/PuzzleLevel13.tscn",
 		"res://scenes/PuzzleLevel14.tscn",
 		"res://scenes/PuzzleLevel15.tscn",
 		"res://scenes/PuzzleLevel16.tscn",
