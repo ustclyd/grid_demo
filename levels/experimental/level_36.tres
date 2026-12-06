@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="PuzzleLevelData" load_steps=20 format=3]
+
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_level_data.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_enemy_spawn.gd" id="2_enemy"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_aimed_thrower_policy.gd" id="3_aimed_thrower"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_fixed_thrower_policy.gd" id="4_fixed_thrower"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_pursuer_policy.gd" id="5_pursuer"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_watcher_policy.gd" id="6_watcher"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_bag_spawn.gd" id="7_bag"]
+
+[sub_resource type="Resource" id="aimed_thrower"]
+script = ExtResource("3_aimed_thrower")
+kind = 9
+
+[sub_resource type="Resource" id="fixed_thrower_b3"]
+script = ExtResource("4_fixed_thrower")
+kind = 9
+target_cell = Vector2i(2, 2)
+home_cell = Vector2i(1, 2)
+
+[sub_resource type="Resource" id="pursuer"]
+script = ExtResource("5_pursuer")
+kind = 4
+
+[sub_resource type="Resource" id="watcher_r1"]
+script = ExtResource("6_watcher")
+kind = 6
+radius = 1
+
+[sub_resource type="Resource" id="enemy_1"]
+script = ExtResource("2_enemy")
+cell = Vector2i(2, 2)
+coins = 2
+policy = SubResource("aimed_thrower")
+
+[sub_resource type="Resource" id="enemy_2"]
+script = ExtResource("2_enemy")
+cell = Vector2i(1, 2)
+coins = 3
+policy = SubResource("fixed_thrower_b3")
+
+[sub_resource type="Resource" id="enemy_3"]
+script = ExtResource("2_enemy")
+cell = Vector2i(1, 3)
+coins = 0
+policy = SubResource("pursuer")
+
+[sub_resource type="Resource" id="enemy_4"]
+script = ExtResource("2_enemy")
+cell = Vector2i(3, 2)
+coins = 0
+policy = SubResource("pursuer")
+
+[sub_resource type="Resource" id="enemy_5"]
+script = ExtResource("2_enemy")
+cell = Vector2i(3, 3)
+coins = 0
+policy = SubResource("watcher_r1")
+
+[sub_resource type="Resource" id="vault_a2"]
+script = ExtResource("7_bag")
+cell = Vector2i(0, 1)
+coins = 2
+required_coins = 0
+
+[sub_resource type="Resource" id="vault_c1"]
+script = ExtResource("7_bag")
+cell = Vector2i(2, 0)
+coins = 2
+required_coins = 0
+
+[sub_resource type="Resource" id="vault_d2"]
+script = ExtResource("7_bag")
+cell = Vector2i(3, 1)
+coins = 2
+required_coins = 0
+
+[resource]
+script = ExtResource("1_level")
+title = "36 · 借炮装弹"
+play_hint = "投手 C3 瞄准你的起点投掷（不移动）；定点投手驻守 B3 固定向 C3 投掷，离位时回走驻点
+双追兵 B4、D3 每回合追向你的起点；警戒兵 D4 警戒半径为 1
+被钱袋砸中立即进入硬直（不拾币不开库）；回巢拾币的定点投手余额 ≥ 2 会重新恢复投掷"
+board_size = Vector2i(4, 4)
+player_cell = Vector2i(0, 2)
+player_coins = 3
+enemies = Array[ExtResource("2_enemy")]([SubResource("enemy_1"), SubResource("enemy_2"), SubResource("enemy_3"), SubResource("enemy_4"), SubResource("enemy_5")])
+bags = Array[ExtResource("7_bag")]([SubResource("vault_a2"), SubResource("vault_c1"), SubResource("vault_d2")])
+optimal_turns = 19

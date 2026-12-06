@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="PuzzleLevelData" load_steps=18 format=3]
+
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_level_data.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_enemy_spawn.gd" id="2_enemy"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_fixed_thrower_policy.gd" id="3_fixed_thrower"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_watcher_policy.gd" id="4_watcher"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_bag_spawn.gd" id="5_bag"]
+
+[sub_resource type="Resource" id="fixed_thrower_c2"]
+script = ExtResource("3_fixed_thrower")
+kind = 9
+target_cell = Vector2i(1, 0)
+home_cell = Vector2i(2, 1)
+
+[sub_resource type="Resource" id="fixed_thrower_c3"]
+script = ExtResource("3_fixed_thrower")
+kind = 9
+target_cell = Vector2i(3, 1)
+home_cell = Vector2i(2, 2)
+
+[sub_resource type="Resource" id="watcher_r2"]
+script = ExtResource("4_watcher")
+kind = 6
+radius = 2
+
+[sub_resource type="Resource" id="watcher_r1"]
+script = ExtResource("4_watcher")
+kind = 6
+radius = 1
+
+[sub_resource type="Resource" id="enemy_1"]
+script = ExtResource("2_enemy")
+cell = Vector2i(2, 1)
+coins = 3
+policy = SubResource("fixed_thrower_c2")
+
+[sub_resource type="Resource" id="enemy_2"]
+script = ExtResource("2_enemy")
+cell = Vector2i(2, 2)
+coins = 3
+policy = SubResource("fixed_thrower_c3")
+
+[sub_resource type="Resource" id="enemy_3"]
+script = ExtResource("2_enemy")
+cell = Vector2i(1, 3)
+coins = 0
+policy = SubResource("watcher_r2")
+
+[sub_resource type="Resource" id="enemy_4"]
+script = ExtResource("2_enemy")
+cell = Vector2i(0, 3)
+coins = 0
+policy = SubResource("watcher_r2")
+
+[sub_resource type="Resource" id="enemy_5"]
+script = ExtResource("2_enemy")
+cell = Vector2i(0, 0)
+coins = 0
+policy = SubResource("watcher_r1")
+
+[sub_resource type="Resource" id="vault_b1"]
+script = ExtResource("5_bag")
+cell = Vector2i(1, 0)
+coins = 1
+required_coins = 0
+
+[sub_resource type="Resource" id="vault_b2"]
+script = ExtResource("5_bag")
+cell = Vector2i(1, 1)
+coins = 2
+required_coins = 0
+
+[sub_resource type="Resource" id="vault_b3"]
+script = ExtResource("5_bag")
+cell = Vector2i(1, 2)
+coins = 1
+required_coins = 0
+
+[resource]
+script = ExtResource("1_level")
+title = "35 · 双狙连推"
+play_hint = "定点投手分别驻守 C2（投向 B1）与 C3（投向 D2），离位时回走驻点
+警戒兵 B4、A4 警戒半径为 2，A1 警戒半径为 1；三座库0 需三名 0 币单位各自开启
+被钱袋砸中立即进入硬直（不拾币不开库），起手已硬直的单位被砸仍会沿投掷方向再推 1 格"
+board_size = Vector2i(4, 4)
+player_cell = Vector2i(3, 1)
+player_coins = 3
+enemies = Array[ExtResource("2_enemy")]([SubResource("enemy_1"), SubResource("enemy_2"), SubResource("enemy_3"), SubResource("enemy_4"), SubResource("enemy_5")])
+bags = Array[ExtResource("5_bag")]([SubResource("vault_b1"), SubResource("vault_b2"), SubResource("vault_b3")])
+optimal_turns = 15
