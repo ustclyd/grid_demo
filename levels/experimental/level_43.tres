@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="PuzzleLevelData" load_steps=18 format=3]
+
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_level_data.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_enemy_spawn.gd" id="2_enemy"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_aimed_thrower_policy.gd" id="3_aimed_thrower"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_fixed_thrower_policy.gd" id="4_fixed_thrower"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_coin_collector_policy.gd" id="5_collector"]
+[ext_resource type="Script" path="res://scripts/puzzle/enemies/puzzle_pursuer_policy.gd" id="6_pursuer"]
+[ext_resource type="Script" path="res://scripts/puzzle/puzzle_bag_spawn.gd" id="7_bag"]
+
+[sub_resource type="Resource" id="aimed_thrower"]
+script = ExtResource("3_aimed_thrower")
+kind = 9
+
+[sub_resource type="Resource" id="fixed_thrower_d2"]
+script = ExtResource("4_fixed_thrower")
+kind = 9
+target_cell = Vector2i(2, 2)
+home_cell = Vector2i(3, 1)
+
+[sub_resource type="Resource" id="collector_b1"]
+script = ExtResource("5_collector")
+kind = 7
+route = Array[Vector2i]([Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1)])
+
+[sub_resource type="Resource" id="pursuer"]
+script = ExtResource("6_pursuer")
+kind = 4
+
+[sub_resource type="Resource" id="enemy_1"]
+script = ExtResource("2_enemy")
+cell = Vector2i(1, 2)
+coins = 3
+policy = SubResource("aimed_thrower")
+
+[sub_resource type="Resource" id="enemy_2"]
+script = ExtResource("2_enemy")
+cell = Vector2i(3, 1)
+coins = 2
+policy = SubResource("fixed_thrower_d2")
+
+[sub_resource type="Resource" id="enemy_3"]
+script = ExtResource("2_enemy")
+cell = Vector2i(1, 0)
+coins = 0
+policy = SubResource("collector_b1")
+
+[sub_resource type="Resource" id="enemy_4"]
+script = ExtResource("2_enemy")
+cell = Vector2i(3, 2)
+coins = 0
+policy = SubResource("pursuer")
+
+[sub_resource type="Resource" id="vault_c1"]
+script = ExtResource("7_bag")
+cell = Vector2i(2, 0)
+coins = 1
+required_coins = 0
+
+[sub_resource type="Resource" id="vault_a3"]
+script = ExtResource("7_bag")
+cell = Vector2i(0, 2)
+coins = 2
+required_coins = 0
+
+[resource]
+script = ExtResource("1_level")
+title = "43 · 遮币充弹"
+play_hint = "投手 B3 瞄准你的起点（不移动）；定点投手驻守 D2 固定向 C3 投掷，离位回走驻点且拾币达 2 币以上恢复投掷
+拾金兵追最近且无他子占据的散币（忽略金库，同距先上后左），无可见散币时巡回 B1 → A1 → A2；追兵 D3 始终追踪你的起点
+方案 B 原生机制：原地投掷者被砸中同样沿投掷方向推退 1 格并硬直（可用于占位遮挡散币）"
+board_size = Vector2i(5, 4)
+player_cell = Vector2i(4, 0)
+player_coins = 3
+enemies = Array[ExtResource("2_enemy")]([SubResource("enemy_1"), SubResource("enemy_2"), SubResource("enemy_3"), SubResource("enemy_4")])
+bags = Array[ExtResource("7_bag")]([SubResource("vault_c1"), SubResource("vault_a3")])
+optimal_turns = 17
