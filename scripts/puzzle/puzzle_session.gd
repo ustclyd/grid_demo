@@ -1,6 +1,8 @@
 class_name PuzzleSession
 extends RefCounted
 
+## Observers see the final phase. Defer session changes until all synchronous
+## listeners have returned, e.g. session.start_level.call_deferred(next_level).
 signal turn_resolved(result: TurnResult)
 signal level_won(collected_coins: int, turns: int, score: float)
 signal level_lost(turns: int)
@@ -28,9 +30,19 @@ var _enemy_policies: Dictionary[int, PuzzleEnemyPolicy] = {}
 var _history: Array[_HistoryEntry] = []
 var _record_history := true
 var _last_turn_result: TurnResult
+var _notifying := false
+
+
+func _reject_during_notification() -> bool:
+	if not _notifying:
+		return false
+	last_error = "正在通知回合结果，请在通知结束后操作。"
+	return true
 
 
 func start_level(level: PuzzleLevelData) -> bool:
+	if _reject_during_notification():
+		return false
 	last_error = "缺少关卡数据。" if level == null else level.validation_error()
 	if last_error != "":
 		return false
@@ -91,7 +103,7 @@ func can_undo() -> bool:
 
 
 func undo() -> bool:
-	if _history.is_empty():
+	if _reject_during_notification() or _history.is_empty():
 		return false
 	var previous: _HistoryEntry = _history.pop_back()
 	_board = previous.board
@@ -136,7 +148,7 @@ func preview_enemy_intent(unit_id: int) -> ActionIntent:
 
 
 func submit_turn(action_type: String, target: Vector2i = Vector2i.ZERO) -> bool:
-	if _phase != Phase.ACTIVE:
+	if _reject_during_notification() or _phase != Phase.ACTIVE:
 		return false
 
 	var player_intent := PuzzleActions.create_intent(_board, PuzzleLevelData.PLAYER_ID, action_type, target)
@@ -170,19 +182,32 @@ func submit_turn(action_type: String, target: Vector2i = Vector2i.ZERO) -> bool:
 	_board = turn_result.state_after
 	if _record_history:
 		_last_turn_result = turn_result.duplicate_snapshot()
-	if not turn_resolved.get_connections().is_empty():
-		turn_resolved.emit(turn_result.duplicate_snapshot())
+	_finish_turn(turn_result)
+	return true
 
+
+func _finish_turn(turn_result: TurnResult) -> void:
 	var player := _board.get_unit_by_id(PuzzleLevelData.PLAYER_ID)
 	var turns := _board.turn_index
+	var collected := 0
 	if not player.alive:
 		_phase = Phase.LOST
-		level_lost.emit(turns)
 	elif _goal_is_met():
 		_phase = Phase.WON
-		var collected := player.coins - _starting_coins if get_goal_mode() == GoalMode.COLLECT_COINS else 0
+		if get_goal_mode() == GoalMode.COLLECT_COINS:
+			collected = player.coins - _starting_coins
+
+	# Keep the same board visible even if an earlier outcome listener wants to restart.
+	_notifying = true
+	if not turn_resolved.get_connections().is_empty():
+		turn_resolved.emit(turn_result.duplicate_snapshot())
+	if _phase == Phase.LOST:
+		level_lost.emit(turns)
+	elif _phase == Phase.WON:
 		level_won.emit(collected, turns, float(collected) / turns)
-	return true
+	_notifying = false
+	# A rejected nested call reports its own error only during the callback.
+	last_error = ""
 
 
 func _duplicate_policies() -> Dictionary[int, PuzzleEnemyPolicy]:

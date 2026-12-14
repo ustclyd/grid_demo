@@ -14,7 +14,7 @@ const OPTIMAL_12 := [
 	[ActionType.MOVE, Vector2i(1, 2)], [ActionType.STAY, Vector2i(1, 2)],
 ]
 
-# 15-turn Scheme B independent zero-tool blind first-solve (03m 45s):
+# 15-turn independent zero-tool blind first-solve (03m 45s):
 # T01-T03 pull Pursuer to open D3 -> T04 T:A3 kills Pursuer ($1<$2) & pins Watcher -> T05 T:A3 renews wall-clamped Watcher to phase-align Patroller!
 const BLIND_15 := [
 	[ActionType.MOVE, Vector2i(2, 1)], [ActionType.MOVE, Vector2i(3, 2)],
@@ -46,7 +46,7 @@ func _run() -> void:
 			all_pass = false
 			push_error("puzzle_level_30_exp_smoke FAIL: %s" % key)
 	if all_pass:
-		print("puzzle_level_30_exp_smoke: PASS (12t x6 optimal, 15t Scheme B blind 03m45s, FixedDisp + double-kill & T04-T05 wall-pin phase sync, scene UI/undo/restart)")
+		print("puzzle_level_30_exp_smoke: PASS (12t x6 optimal, 15t blind 03m45s, FixedDisp + double-kill & T04-T05 wall-pin phase sync, scene UI/undo/restart)")
 	quit(0 if all_pass else 1)
 
 

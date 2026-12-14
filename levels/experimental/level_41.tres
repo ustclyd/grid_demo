@@ -69,7 +69,7 @@ script = ExtResource("1_level")
 title = "41 · 续晕救哨"
 play_hint = "定点投手驻守 B3 固定向 C3 投掷；定向兵 A2 每回合向东走 1 格（撞边待机）
 警戒兵 D2(r=1) 与追兵 D1 需各保留 0 币分别开启 D3、C1 两座库0
-方案 B 原生机制：起手已硬直的单位被钱袋砸中，仍会沿投掷方向被推退 1 格并续晕"
+起手已硬直的单位被钱袋砸中，仍会沿投掷方向被推退 1 格并续晕"
 board_size = Vector2i(4, 4)
 player_cell = Vector2i(2, 2)
 player_coins = 2

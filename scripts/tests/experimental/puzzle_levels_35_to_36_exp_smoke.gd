@@ -61,9 +61,9 @@ func _verify_route(lvl: PuzzleLevelData, seq: String, target_coins: int) -> bool
 
 
 func _verify_mechanics_l35(lvl: PuzzleLevelData) -> bool:
-	# Verify L35 optimal path core Scheme B moments:
+	# Verify L35 optimal path key interactions:
 	# - T8 T:C2 pushes E2(C2) -> C3(stun=1)
-	# - T9 T:C3 pushes ALREADY-STUNNED E2(C3) -> C4(stun=1) (Scheme B native double-stun-push!)
+	# - T9 T:C3 pushes ALREADY-STUNNED E2(C3) -> C4(stun=1) (renewed stun)
 	# - T11 T:C3 lets E4(B4, 0c) assassinate returning E2 on C3 and bounce back to B4(0c, stun=1) while E5 opens B3!
 	var game := PuzzleSession.new()
 	if not game.start_level(lvl):
@@ -85,7 +85,7 @@ func _verify_mechanics_l35(lvl: PuzzleLevelData) -> bool:
 		elif index == 8:
 			var e2 := b.get_unit_by_id(2)
 			if e2 == null or not e2.alive or e2.pos != Vector2i(2, 3) or e2.stun_turns != 1:
-				push_error("L35 T9 expected Scheme B double-stun-push E2 to C4")
+				push_error("L35 T9 expected another hit to push stunned E2 to C4")
 				return false
 		elif index == 10:
 			var e2 := b.get_unit_by_id(2)
@@ -195,5 +195,5 @@ func _run() -> void:
 			all_pass = false
 			push_error("puzzle_levels_35_to_36_exp_smoke FAIL: level %d" % c["num"])
 	if all_pass:
-		print("puzzle_levels_35_to_36_exp_smoke: PASS (2 / 2 zero-CoinCollector Scheme B levels verified: data, optimal & blind routes, core mechanics, scene UI/undo/restart)")
+		print("puzzle_levels_35_to_36_exp_smoke: PASS (2 / 2 zero-CoinCollector levels verified: data, optimal & blind routes, core mechanics, scene UI/undo/restart)")
 	quit(0 if all_pass else 1)

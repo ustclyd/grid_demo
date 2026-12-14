@@ -244,7 +244,7 @@ func _test_coin_conservation_fuzz() -> bool:
 				if occupied.has(u.pos):
 					return false
 				occupied[u.pos] = u.id
-			# 3. Scheme B knockback destination & stun invariants.
+			# 3. Knockback destination & stun invariants.
 			var dirs_by_target: Dictionary[Vector2i, Vector2i] = {}
 			for tr in res.thrown_bag_records:
 				var t_pos: Vector2i = tr["to"]
@@ -355,7 +355,7 @@ func _test_order_invariance() -> bool:
 				baseline_key = key
 			elif key != baseline_key:
 				return false
-	# Scenario 2: Scheme B mutual throw recoil + pre-stunned unit pushed into Conflict 2 + swap.
+	# Scenario 2: Mutual throw recoil + pre-stunned unit pushed into Conflict 2 + swap.
 	var pre_stun := _unit(2, Vector2i(1, 1), 1)
 	pre_stun.stun_turns = 1
 	var s2_units := [
@@ -474,6 +474,15 @@ func _test_boundary_and_degenerate_inputs() -> bool:
 		or r_bad.conflict1_survivor_unit_ids != [1]
 		or r_bad.conflict1_defeated_unit_ids != [2]
 	):
+		return false
+
+	# Keep the null slot without sharing the array or its non-null intents.
+	var snapshot := r_bad.duplicate_snapshot()
+	if snapshot == null or snapshot.intents.size() != 3 or snapshot.intents[2] != null:
+		return false
+	snapshot.intents[0].throw_amount = 99
+	snapshot.intents.clear()
+	if r_bad.intents.size() != 3 or r_bad.intents[0].throw_amount != 1:
 		return false
 
 	# 3. Dead unit in intent list is ignored; zero-coin unit dying drops NO bag.

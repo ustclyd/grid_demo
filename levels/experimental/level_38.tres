@@ -86,7 +86,7 @@ script = ExtResource("1_level")
 title = "38 · 推炮喂肥"
 play_hint = "定点投手分别驻守 C3（投向 D3）与 B3（投向 C4），离位时回走驻点
 追兵 B4 每回合追踪你的起点；警戒兵 A3(r=1)、C1(r=2) 在警戒圈内追踪
-方案 B 下原地投掷者被钱袋砸中同样会沿投掷方向被推退 1 格并硬直"
+原地投掷者被钱袋砸中同样会沿投掷方向被推退 1 格并硬直"
 board_size = Vector2i(4, 4)
 player_cell = Vector2i(3, 3)
 player_coins = 2

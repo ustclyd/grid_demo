@@ -1,8 +1,8 @@
 extends SceneTree
 
-# Batch smoke test for all 11 iterative playtest levels (18-27, 29; 28 removed under Scheme B) from the Level 17 campaign.
+# Batch smoke test for the 11 retained experimental levels (18-27 and 29).
 # Verifies for every level: validation_error(), optimal route win, blind route win (when recorded),
-# and live scene instantiation + first-turn UI submit / undo / restart.
+# and live scene replay through the optimal result, undo and restart.
 
 const CASES := [
 	{
@@ -103,6 +103,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var passed := 0
 	var failures := 0
+	var missing_blind: Array[int] = []
 	for item: Dictionary in CASES:
 		var num: int = item["num"]
 		var level := load(item["level_path"]) as PuzzleLevelData
@@ -113,21 +114,37 @@ func _run() -> void:
 			push_error("level_%d invalid data: %s" % [num, level.validation_error() if level != null else "load failed"])
 			failures += 1
 			continue
-		if not _verify_route(level, item["optimal_route"], target_coins, "L%d optimal" % num):
+		var optimal: Array = item["optimal_route"]
+		if optimal.is_empty() or level.optimal_turns != optimal.size():
+			push_error("L%d optimal_turns=%d, expected %d from certified route" % [
+				num, level.optimal_turns, optimal.size(),
+			])
+			failures += 1
+			continue
+		if not _verify_route(level, optimal, target_coins, "L%d optimal" % num):
 			failures += 1
 			continue
 		var blind: Array = item["blind_route"]
-		if not blind.is_empty() and not _verify_route(level, blind, target_coins, "L%d blind" % num):
+		if blind.is_empty():
+			missing_blind.append(num)
+			# L18 and L19 have recorded solve times but no replay steps in this suite.
+			if num not in [18, 19]:
+				push_error("L%d lost its recorded blind route" % num)
+				failures += 1
+				continue
+		elif not _verify_route(level, blind, target_coins, "L%d blind" % num):
 			failures += 1
 			continue
-		if not await _verify_scene(level, scene, item["optimal_route"][0], num):
+		if not await _verify_scene(level, scene, optimal, num):
 			failures += 1
 			continue
 		passed += 1
 	if failures == 0:
-		print("puzzle_levels_18_to_29_exp_smoke: PASS (%d / %d iterative experimental levels verified: data, optimal & blind routes, scene UI/undo/restart)" % [passed, CASES.size()])
+		print("puzzle_levels_18_to_29_exp_smoke: PASS (%d/%d optimal routes and scenes, blind routes: %d/%d verified, missing: %s)" % [
+			passed, CASES.size(), passed - missing_blind.size(), CASES.size(), missing_blind,
+		])
 	else:
-		print("puzzle_levels_18_to_29_exp_smoke: FAIL (%d failures of %d)" % [failures, CASES.size()])
+		print("puzzle_levels_18_to_29_exp_smoke: FAIL (%d/%d)" % [failures, CASES.size()])
 	quit(0 if failures == 0 else 1)
 
 
@@ -156,38 +173,51 @@ func _verify_route(level: PuzzleLevelData, route: Array, target_coins: int, tag:
 	return won
 
 
-func _verify_scene(level: PuzzleLevelData, scene: PackedScene, first_step: Array, num: int) -> bool:
+func _verify_scene(level: PuzzleLevelData, scene: PackedScene, route: Array, num: int) -> bool:
 	var view := scene.instantiate()
 	root.add_child(view)
 	await process_frame
 	var title: Label = view.get_node("%Title")
 	var board: PuzzleBoardView = view.get_node("%Board")
 	var status: Label = view.get_node("%Status")
+	var result: Label = view.get_node("%Result")
 	var stay: Button = view.get_node("%Stay")
 	var submit: Button = view.get_node("%Submit")
 	var undo: Button = view.get_node("%Undo")
 	var restart: Button = view.get_node("%Restart")
 	var first_status := status.text
 	var ok := title.text == level.title and first_status.contains("回合 0")
-	if first_step[0] == ActionType.STAY:
-		stay.pressed.emit()
-	else:
-		var side: float = board.call("_cell_size")
-		var origin: Vector2 = board.call("_board_origin", side)
-		var click := InputEventMouseButton.new()
-		click.pressed = true
-		click.button_index = MOUSE_BUTTON_RIGHT if first_step[0] == ActionType.THROW else MOUSE_BUTTON_LEFT
-		click.position = origin + (Vector2(first_step[1]) + Vector2(0.5, 0.5)) * side
-		board._gui_input(click)
-	ok = ok and not submit.disabled
-	submit.pressed.emit()
-	ok = ok and status.text.contains("回合 1") and not undo.disabled
+	for index in route.size():
+		if submit.disabled or result.visible:
+			ok = false
+			break
+		_select_step(board, stay, route[index])
+		submit.pressed.emit()
+		ok = ok and status.text.begins_with("回合 %d " % (index + 1)) and not undo.disabled
+		if index == 0:
+			undo.pressed.emit()
+			ok = ok and status.text == first_status and undo.disabled
+			_select_step(board, stay, route[index])
+			submit.pressed.emit()
+	ok = ok and submit.disabled and result.visible and result.text.contains("达到最优回合数")
 	undo.pressed.emit()
-	ok = ok and status.text == first_status and undo.disabled
+	ok = ok and not result.visible and not submit.disabled
 	restart.pressed.emit()
-	ok = ok and status.text == first_status
+	ok = ok and status.text == first_status and undo.disabled
 	if not ok:
 		push_error("L%d scene UI check failed" % num)
 	view.queue_free()
 	await process_frame
 	return ok
+
+
+func _select_step(board: PuzzleBoardView, stay: Button, step: Array) -> void:
+	if step[0] == ActionType.STAY:
+		stay.pressed.emit()
+		return
+	var side := board._cell_size()
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_RIGHT if step[0] == ActionType.THROW else MOUSE_BUTTON_LEFT
+	click.position = board._board_origin(side) + (Vector2(step[1]) + Vector2(0.5, 0.5)) * side
+	board._gui_input(click)

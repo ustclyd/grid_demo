@@ -74,11 +74,14 @@ func _run() -> void:
 		if not test_case.call():
 			push_error("puzzle_level_smoke: " + label)
 			failures += 1
+	if not await _test_notification_boundary():
+		push_error("puzzle_level_smoke: inconsistent notifications or reentrant session changes")
+		failures += 1
 	if not await _test_scene():
 		push_error("puzzle_level_smoke: scene input, score display, or restart did not match")
 		failures += 1
 
-	var count := cases.size() + 1
+	var count := cases.size() + 2
 	if failures == 0:
 		print("puzzle_level_smoke: PASS (%d cases, verified minimum 2 turns)" % count)
 	else:
@@ -515,6 +518,51 @@ func _test_turn_resolved_signal_and_isolation() -> bool:
 	if not session.undo():
 		return false
 	return session.get_board_snapshot().get_unit_by_id(UnitState.PLAYER_ID).coins == 2
+
+
+func _writes_rejected(session: PuzzleSession) -> bool:
+	if session.submit_turn(ActionType.STAY) or session.last_error.is_empty():
+		return false
+	if session.undo() or session.last_error.is_empty():
+		return false
+	return not session.start_level(_fixture_level()) and not session.last_error.is_empty()
+
+
+func _test_notification_boundary() -> bool:
+	for phase in [PuzzleSession.Phase.ACTIVE, PuzzleSession.Phase.WON, PuzzleSession.Phase.LOST]:
+		var session := PuzzleSession.new()
+		if not session.start_level(_fixture_level()):
+			return false
+		if phase == PuzzleSession.Phase.WON and not session.submit_turn(ActionType.THROW, Vector2i.RIGHT):
+			return false
+		var turn := 2 if phase == PuzzleSession.Phase.WON else 1
+		var events := []
+		session.turn_resolved.connect(func(result: TurnResult) -> void:
+			events.append([session.get_phase(), result.state_after.turn_index, _writes_rejected(session)])
+		, CONNECT_ONE_SHOT)
+		if phase != PuzzleSession.Phase.ACTIVE:
+			var outcome := session.level_won if phase == PuzzleSession.Phase.WON else session.level_lost
+			# A controller wants to restart. A later listener must still see the finished level.
+			outcome.connect(func(_a, _b = null, _c = null) -> void:
+				events.append(_writes_rejected(session))
+				session.start_level.call_deferred(_fixture_level())
+			, CONNECT_ONE_SHOT)
+			outcome.connect(func(_a, _b = null, _c = null) -> void:
+				events.append([session.get_phase(), session.get_board_snapshot().turn_index])
+			, CONNECT_ONE_SHOT)
+		var action := ActionType.THROW if phase == PuzzleSession.Phase.ACTIVE else ActionType.MOVE
+		if not session.submit_turn(action, Vector2i.RIGHT) or not session.last_error.is_empty():
+			return false
+		if phase == PuzzleSession.Phase.ACTIVE:
+			if events != [[phase, turn, true]] or not session.undo():
+				return false
+		else:
+			if events != [[phase, turn, true], true, [phase, turn]]:
+				return false
+			await process_frame
+		if session.get_phase() != PuzzleSession.Phase.ACTIVE or session.get_board_snapshot().turn_index != 0:
+			return false
+	return true
 
 
 func _test_scene() -> bool:

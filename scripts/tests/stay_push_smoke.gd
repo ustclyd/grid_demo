@@ -121,7 +121,7 @@ func _test_stationary_actions_all_push() -> bool:
 	if not _has_knockback(moved, 2, impact, origin) or moved.state_after.get_unit_by_id(2).pos != origin:
 		return false
 
-	# Scheme B: pre-stunned STAY, THROW, omitted intent, and blocked MOVE all have pos == prev_pos -> push 1 cell!
+	# Pre-stunned STAY, THROW, omitted intent, and blocked MOVE all have pos == prev_pos -> push 1 cell!
 	for mode: String in ["pre_stun", ActionType.THROW, "implicit_stay", "blocked_move"]:
 		var guard_pos := Vector2i(2, 0) if mode == "blocked_move" else impact
 		var shooter_pos := Vector2i(1, 0) if mode == "blocked_move" else Vector2i(1, 2)

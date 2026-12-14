@@ -71,7 +71,7 @@ script = ExtResource("1_level")
 title = "42 · 晕推变道"
 play_hint = "定向兵 B2(0币) 每回合向东走 1 格；定点投手驻守 B1 固定向 B2 投掷；折返兵在 C2 ↔ B2 往返
 警戒兵 C3(r=2) 需与定向兵各保留 0 币分别开启第 3 行的 D3、E3 两座库0
-方案 B 原生机制：起手硬直的定向兵再次在 B2 被定点投手向南砸中时，会被推入第 3 行变道东进"
+起手硬直的定向兵再次在 B2 被定点投手向南砸中时，会被推入第 3 行变道东进"
 board_size = Vector2i(5, 4)
 player_cell = Vector2i(0, 3)
 player_coins = 2

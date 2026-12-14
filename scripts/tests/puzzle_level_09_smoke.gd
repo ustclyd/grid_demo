@@ -44,6 +44,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if LEVEL.optimal_turns != 0:
+		push_error("L09 has no certified optimal route yet")
+		quit(1)
+		return
 	var designer := _test_route(DESIGN_ROUTE, true)
 	var blind := _test_route(BLIND_ROUTE, false)
 	var pickup := _test_vault_pickup()

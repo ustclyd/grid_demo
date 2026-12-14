@@ -28,7 +28,7 @@ func duplicate_snapshot() -> TurnResult:
 	copy.state_before = state_before.duplicate_state() if state_before != null else null
 	copy.state_after = state_after.duplicate_state() if state_after != null else null
 	for intent in intents:
-		copy.intents.append(intent.duplicate_state())
+		copy.intents.append(intent.duplicate_state() if intent != null else null)
 	copy.moved_unit_ids = moved_unit_ids.duplicate()
 	copy.conflict1_survivor_unit_ids = conflict1_survivor_unit_ids.duplicate()
 	copy.conflict1_defeated_unit_ids = conflict1_defeated_unit_ids.duplicate()

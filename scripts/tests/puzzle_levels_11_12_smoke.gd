@@ -39,6 +39,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if LEVEL_11.optimal_turns != 0 or LEVEL_12.optimal_turns != 0:
+		push_error("L11 and L12 have no certified optimal routes yet")
+		quit(1)
+		return
 	var playable_11 := await _replay_scene(SCENE_11, LEVEL_11, ROUTE_11, 8)
 	var playable_12 := await _replay_scene(SCENE_12, LEVEL_12, ROUTE_12, 8)
 	var dead_end_11 := _loses_zero_coin_qualifier(LEVEL_11, ActionType.THROW, Vector2i(1, 0))

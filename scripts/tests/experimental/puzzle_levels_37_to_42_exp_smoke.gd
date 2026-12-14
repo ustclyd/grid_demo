@@ -148,5 +148,5 @@ func _run() -> void:
 			all_pass = false
 			push_error("puzzle_levels_37_to_42_exp_smoke FAIL: level %d" % c["num"])
 	if all_pass:
-		print("puzzle_levels_37_to_42_exp_smoke: PASS (6 / 6 Scheme B zero-CoinCollector candidate pool levels verified: data, optimal & blind routes, scene UI/undo/restart)")
+		print("puzzle_levels_37_to_42_exp_smoke: PASS (6 / 6 zero-CoinCollector candidate pool levels verified: data, optimal & blind routes, scene UI/undo/restart)")
 	quit(0 if all_pass else 1)
